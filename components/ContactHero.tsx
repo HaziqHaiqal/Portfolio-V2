@@ -26,14 +26,14 @@ export default function ContactHero({ profile }: { profile: Profile | null }) {
   // Each painting covers the screen, so its width can follow the screen height.
   const { props: wide } = getImageProps({
     ...painting,
-    src: '/contact/quiet-shore-wide.jpg',
+    src: '/contact/calm-shore-wide.jpg',
     width: 3000,
     sizes:
       '(max-height: 480px) max(100vw, 797px), (min-aspect-ratio: 5/3) 100vw, 164vh',
   });
   const { props: tall } = getImageProps({
     ...painting,
-    src: '/contact/quiet-shore-tall.jpg',
+    src: '/contact/calm-shore-tall.jpg',
     width: 1400,
     sizes: '77vh',
   });
