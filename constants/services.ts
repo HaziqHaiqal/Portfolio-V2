@@ -172,8 +172,6 @@ export const includesOf = (bundle: Bundle) =>
 export interface PricingTab {
   id: string;
   label: string;
-  /** A shorter name for phones, such as "Apps". */
-  shortLabel?: string;
   tagline: string;
   bundles: Bundle[];
   /** One line under the bundles that opens another tab. */
@@ -305,7 +303,6 @@ export const PHONE_APP: AddOn = {
 export const SYSTEMS: PricingTab = {
   id: 'systems',
   label: 'Systems & apps',
-  shortLabel: 'Systems',
   tagline: 'Bookings, orders and payments, on the web or as a phone app',
   noun: 'system',
   layout: 'builder',
@@ -843,7 +840,6 @@ export const SYSTEMS: PricingTab = {
 export const WEBSITES: PricingTab = {
   id: 'website',
   label: 'Websites',
-  shortLabel: 'Web',
   tagline: 'Pages that show your business and get you contacted',
   noun: 'website',
   promoTarget: WEBSITE_PROMO_TARGET.id,
@@ -889,7 +885,6 @@ export const WEBSITES: PricingTab = {
 export const AUTOMATION: PricingTab = {
   id: 'automation',
   label: 'Automation',
-  shortLabel: 'Automate',
   tagline: 'Reports, WhatsApp orders and chatbots',
   noun: 'automation',
   layout: 'bento',

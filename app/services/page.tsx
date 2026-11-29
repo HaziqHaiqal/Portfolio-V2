@@ -141,7 +141,6 @@ export default async function ServicePage() {
   const tabs: ServiceTab[] = PRICING_TABS.map((tab) => ({
     id: tab.id,
     label: tab.label,
-    shortLabel: tab.shortLabel,
     tagline: tab.tagline,
     price: `From ${formatRM(startingPriceOf(tab))}`,
     panel: (

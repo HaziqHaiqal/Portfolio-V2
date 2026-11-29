@@ -8,8 +8,6 @@ import PillTabs from './PillTabs';
 export interface ServiceTab {
   id: string;
   label: string;
-  /** A shorter name for phones, such as "Apps". */
-  shortLabel?: string;
   /** A few words on what it is. */
   tagline: string;
   price: string;

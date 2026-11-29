@@ -5,7 +5,6 @@ import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 export interface PillTab {
   id: string;
   label: string;
-  shortLabel?: string;
   badge?: string;
 }
 
@@ -81,20 +80,13 @@ export default function PillTabs({
               tabIndex={selected ? 0 : -1}
               onClick={() => onChange(tab.id)}
               onKeyDown={onKeyDown}
-              className={`relative inline-flex min-h-11 flex-auto items-center justify-center gap-2 whitespace-nowrap rounded-full px-2 text-[13px] font-semibold transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-500/50 sm:px-4 md:px-5 md:text-sm ${
+              className={`relative inline-flex min-h-11 flex-auto items-center justify-center gap-2 whitespace-nowrap rounded-full px-2 text-[13px] font-semibold transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-500/50 max-[359px]:px-1 max-[359px]:text-xs sm:px-4 md:px-5 md:text-sm ${
                 selected
                   ? 'text-white'
                   : 'text-gray-600 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white'
               }`}
             >
-              {tab.shortLabel ? (
-                <>
-                  <span className="md:hidden">{tab.shortLabel}</span>
-                  <span className="hidden md:inline">{tab.label}</span>
-                </>
-              ) : (
-                tab.label
-              )}
+              {tab.label}
               {tab.badge && (
                 <span
                   className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold transition-colors ${
