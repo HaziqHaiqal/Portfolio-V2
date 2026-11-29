@@ -435,7 +435,8 @@ export function buildTopics(
                   `${item.name}: ${formatRM(item.price)} (${packageOfTemplate(item).bundle.name})`
               )
             ),
-            'Each one gets set up with your logo, colours and content.'
+            'Each one gets set up with your logo, colours and content.',
+            "Want add-ons? Pick them or type what you need when you order, and Haziq will send a quote. Template add-ons don't have set prices."
           )
         : 'There are ready-made templates you can try live on the Services page!',
     },

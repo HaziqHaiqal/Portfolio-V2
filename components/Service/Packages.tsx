@@ -35,7 +35,7 @@ const PREVIEWS: Record<string, ReactNode> = {
             <span className="mt-1.5 block h-1.5 w-3/5 rounded bg-gray-200" />
             <span className="mt-2.5 inline-flex items-center gap-1 rounded-full bg-green-600 px-2 py-0.5 text-[9px] font-bold text-white">
               <SiWhatsapp size={8} />
-              WhatsApp
+              Chat
             </span>
           </div>
           <svg

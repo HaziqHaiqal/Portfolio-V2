@@ -21,7 +21,6 @@ import {
   careYearly,
   countLabel,
   DEFAULT_LANGUAGE,
-  languageAddOn,
   templateIncludesOf,
   GATEWAY_FEES,
   isStoreTemplate,
@@ -49,23 +48,11 @@ import OrderDialog from './OrderDialog';
 import { ExtraLanguages, MainLanguage, nextLanguage } from './Languages';
 import { CarePrices, careChoice, SaveBadge, trackWhatsApp } from './PriceParts';
 
-function AddOnText({
-  item,
-  each = false,
-}: {
-  item: TemplateAddOn;
-  each?: boolean;
-}) {
+function AddOnText({ item }: { item: TemplateAddOn }) {
   return (
     <span className="min-w-0 flex-1">
-      <span className="flex items-baseline justify-between gap-3">
-        <span className="text-sm font-semibold text-gray-900 dark:text-gray-100">
-          {item.name}
-        </span>
-        <span className="shrink-0 text-sm font-semibold tabular-nums text-green-700 dark:text-green-400">
-          +{formatRM(item.price)}
-          {each && ' each'}
-        </span>
+      <span className="block text-sm font-semibold text-gray-900 dark:text-gray-100">
+        {item.name}
       </span>
       <span className="mt-0.5 block text-xs leading-relaxed text-gray-500 dark:text-gray-400">
         {item.description}
@@ -132,12 +119,12 @@ export default function TemplateOrder({
   const chosen = addOns.flatMap((item) => {
     const qty = qtyOf(item);
     if (!qty) return [];
-    if (!item.perLanguage) return [{ ...item, qty, amount: item.price * qty }];
-    const line = languageAddOn(item, languages);
-    return [{ ...line, qty: 1, amount: line.price }];
+    if (item.perLanguage) return [`${item.name} (${languages.join(', ')})`];
+    return [qty > 1 ? `${item.name} × ${qty}` : item.name];
   });
-  const addOnLabel = (item: (typeof chosen)[number]) =>
-    item.qty > 1 ? `${item.name} × ${item.qty}` : item.name;
+  const [request, setRequest] = useState('');
+  const typed = request.trim();
+  const toQuote = chosen.length > 0 || typed !== '';
 
   const thisTemplateTarget = {
     id: templatePromoTarget(template.slug),
@@ -155,7 +142,7 @@ export default function TemplateOrder({
     ? discountedPrice(afterSale, eligiblePromo)
     : afterSale;
   const promoAmount = afterSale - total;
-  const grandTotal = total + chosen.reduce((sum, item) => sum + item.amount, 0);
+  const totalLabel = toQuote ? 'Total before add-ons' : 'Total';
 
   const href = (() => {
     const url = new URL(whatsappHref);
@@ -165,9 +152,6 @@ export default function TemplateOrder({
         `Hi Haziq, I'd like the ${template.name} template.`,
         `• ${template.name} template: ${formatRM(template.price)}`,
         `• Main language: ${mainLanguage}`,
-        ...chosen.map(
-          (item) => `• ${addOnLabel(item)}: ${formatRM(item.amount)}`
-        ),
         ...(sale && saleAmount
           ? [`• Deal (${sale.title || sale.code}): −${formatRM(saleAmount)}`]
           : []),
@@ -175,7 +159,14 @@ export default function TemplateOrder({
           ? [`• Promo ${eligiblePromo.code}: −${formatRM(promoAmount)}`]
           : []),
         `• ${careLabel}: ${careChoice(care)}`,
-        `Total: ${formatRM(grandTotal)}`,
+        `${totalLabel}: ${formatRM(total)}`,
+        ...(toQuote
+          ? [
+              'Please quote:',
+              ...chosen.map((name) => `• ${name}`),
+              ...(typed ? [`• ${typed}`] : []),
+            ]
+          : []),
         'Please let me know what you need from me to get started.',
       ].join('\n')
     );
@@ -280,9 +271,13 @@ export default function TemplateOrder({
               </li>
             ))}
           </ul>
+          <h4 className="mt-6 text-sm font-semibold">Add if you need</h4>
+          <p className="mt-1 text-xs leading-relaxed text-gray-500 dark:text-gray-400">
+            Pick or type what you need, and I&apos;ll send you a quote before
+            any work starts.
+          </p>
           {addOns.length > 0 && (
             <>
-              <h4 className="mt-6 text-sm font-semibold">Add if you need</h4>
               <ul className="mt-1 divide-y divide-gray-200 dark:divide-gray-700">
                 <li className="py-3 pl-8">
                   <MainLanguage
@@ -297,7 +292,7 @@ export default function TemplateOrder({
                     <li key={item.id} className="py-3">
                       {item.perPage ? (
                         <div className="pl-8">
-                          <AddOnText item={item} each />
+                          <AddOnText item={item} />
                           <div className="mt-2 flex items-center gap-3">
                             <button
                               type="button"
@@ -359,7 +354,7 @@ export default function TemplateOrder({
                               />
                             )}
                           </span>
-                          <AddOnText item={item} each={item.perLanguage} />
+                          <AddOnText item={item} />
                         </label>
                       )}
                       {item.perLanguage && languages.length > 0 && (
@@ -377,12 +372,26 @@ export default function TemplateOrder({
               </ul>
             </>
           )}
-          <p className="mt-4 text-xs leading-relaxed text-gray-500 dark:text-gray-400">
+          <label
+            htmlFor="template-request"
+            className="mt-3 block text-sm font-semibold"
+          >
+            Something else?
+          </label>
+          <textarea
+            id="template-request"
+            value={request}
+            onChange={(event) => setRequest(event.target.value)}
+            rows={3}
+            maxLength={500}
+            placeholder="For example: a booking form or a photo gallery"
+            className="mt-2 w-full resize-y rounded-2xl border border-gray-300 bg-white px-4 py-3 text-base text-gray-900 outline-none transition-colors placeholder:text-gray-400 focus:border-green-500 focus:ring-4 focus:ring-green-500/20 dark:border-gray-600 dark:bg-gray-900/60 dark:text-gray-100 sm:text-sm"
+          />
+          <p className="mt-4 text-xs leading-relaxed text-gray-500 empty:hidden dark:text-gray-400">
             {store &&
               `${GATEWAY_FEES}. You sign up with the gateway in your business name, and it is connected for you. `}
             {addOns.some((item) => item.ai) &&
-              'AI add-ons have usage fees, paid by you to the AI provider. '}
-            Anything not listed is quoted on WhatsApp before any work starts.
+              'AI add-ons have usage fees, paid by you to the AI provider.'}
           </p>
         </>
       }
@@ -395,9 +404,9 @@ export default function TemplateOrder({
               label: `${template.name} template`,
               value: formatRM(template.price),
             },
-            ...chosen.map((item) => ({
-              label: `+ ${addOnLabel(item)}`,
-              value: formatRM(item.amount),
+            ...[...chosen, ...(typed ? ['Your request'] : [])].map((name) => ({
+              label: `+ ${name}`,
+              value: 'To be quoted',
             })),
             {
               label: careLabel,
@@ -405,7 +414,7 @@ export default function TemplateOrder({
               detail: (
                 <p className="text-xs text-gray-500 dark:text-gray-400">
                   Billed {formatRM(careYearly(care))} yearly <SaveBadge />, or{' '}
-                  {carePrice(care)} monthly. Choose on WhatsApp.
+                  {carePrice(care)} monthly. You can choose later.
                 </p>
               ),
             },
@@ -418,8 +427,8 @@ export default function TemplateOrder({
               ? [{ label: `Promo ${eligiblePromo.code}`, amount: promoAmount }]
               : []),
           ]}
-          totalLabel="Total"
-          total={formatRM(grandTotal)}
+          totalLabel={totalLabel}
+          total={formatRM(total)}
           note={PAYMENT_TERMS}
           action={orderButton('hidden w-full px-5 md:inline-flex')}
           footnote={
@@ -447,8 +456,13 @@ export default function TemplateOrder({
       bar={
         <div className="min-w-0 flex-1">
           <div className="flex items-center justify-between gap-3">
-            <p className="shrink-0 text-lg font-black tracking-tight min-[380px]:text-xl">
-              {formatRM(grandTotal)}
+            <p className="min-w-0 text-lg font-black leading-tight tracking-tight min-[380px]:text-xl">
+              {formatRM(total)}
+              {toQuote && (
+                <span className="block text-xs font-medium tracking-normal text-gray-500 dark:text-gray-400">
+                  before add-ons
+                </span>
+              )}
             </p>
             {orderButton('shrink-0 whitespace-nowrap px-4')}
           </div>

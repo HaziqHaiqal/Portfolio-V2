@@ -196,7 +196,7 @@ export function WhatsAppOrders() {
     <div className="grid gap-4 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
       <ChatFrame
         title="Kopi Teduh"
-        subtitle="WhatsApp · replies instantly"
+        subtitle="Replies instantly"
         footer={
           <div className="flex items-center gap-2 bg-[#F6F3EE] p-3">
             <p className="min-w-0 flex-1 truncate rounded-full bg-white px-4 py-2.5 text-sm text-black/60">
@@ -561,7 +561,7 @@ export function MorningReport() {
         </button>
       </div>
 
-      <ChatFrame title="Daily report" subtitle="To: the owner's WhatsApp">
+      <ChatFrame title="Daily report" subtitle="To: the owner">
         {state === 'idle' && (
           <p className="mx-auto max-w-[16rem] rounded-xl bg-white/70 px-3 py-2 text-center text-xs text-black/60">
             The report arrives here.

@@ -236,7 +236,7 @@ export default async function ServicePage() {
                     className="mt-6 inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-green-600 px-6 text-sm font-semibold text-white shadow-lg shadow-green-600/20 transition-all duration-200 hover:-translate-y-0.5 hover:bg-green-700 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-green-500/30"
                   >
                     <SiWhatsapp size={15} aria-hidden="true" />
-                    Chat on WhatsApp
+                    Help me choose
                   </a>
                   <Link
                     href="/projects"

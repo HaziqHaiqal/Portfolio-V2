@@ -187,14 +187,13 @@ export interface PricingTab {
 }
 
 const CUSTOM_DESIGN = 'Custom design, not a template';
-const CHAT_INTEGRATION = 'Forms sent to your WhatsApp or Telegram';
+const CHAT_INTEGRATION = 'Forms sent to your phone';
 const CONTENT_EDITOR = 'Content editor (CMS)';
 
 const CHAT_FORMS: AddOn = {
   id: 'chat',
   name: CHAT_INTEGRATION,
-  description:
-    'Order, booking and enquiry forms sent to your WhatsApp or Telegram.',
+  description: 'Order, booking and enquiry forms sent to you as messages.',
   price: 300,
 };
 const ONLINE_PAYMENT: AddOn = {
@@ -205,15 +204,15 @@ const ONLINE_PAYMENT: AddOn = {
 };
 const alerts = (when: string): AddOn => ({
   id: 'alerts',
-  name: 'WhatsApp or Telegram alerts',
-  description: `You get a message the moment ${when}. WhatsApp message fees paid by you to Meta; Telegram is free.`,
+  name: 'Instant alerts',
+  description: `You get a message the moment ${when}. Any message fees are paid by you to the provider.`,
   price: 500,
 });
 
 const aiAssistant = (update: string): AddOn => ({
   id: 'ai-assistant',
   name: 'AI business assistant',
-  description: `Messages you each morning on what needs attention, like "${update}", and answers when you ask. WhatsApp message fees paid by you to Meta; Telegram is free.`,
+  description: `Messages you each morning on what needs attention, like "${update}", and answers when you ask. Any message fees are paid by you to the provider.`,
   price: 2500,
   ai: true,
 });
@@ -283,7 +282,7 @@ const ONLINE_STORE: Bundle = {
       id: 'ai-shopping',
       name: 'AI shopping assistant',
       description:
-        'A chat on your store answers questions about products, stock, delivery and orders, and hands over to WhatsApp when unsure.',
+        'A chat on your store answers questions about products, stock, delivery and orders, and hands over to you when unsure.',
       price: 3000,
       ai: true,
     },
@@ -308,8 +307,7 @@ export const SYSTEMS: PricingTab = {
   layout: 'builder',
   others: {
     name: 'Others',
-    summary:
-      "Need something else? Describe it and I'll reply on WhatsApp with a quote.",
+    summary: "Need something else? Describe it and I'll reply with a quote.",
     placeholder:
       'For example: a system for my workshop to track repair jobs, parts used and when customers can collect.',
   },
@@ -344,9 +342,9 @@ export const SYSTEMS: PricingTab = {
         },
         {
           id: 'whatsapp',
-          name: 'WhatsApp reminders',
+          name: 'Reminder messages',
           description:
-            'Reminders on WhatsApp before each booking. Message fees paid by you to Meta.',
+            'Sent to customers before each booking. Message fees are paid by you to the provider.',
           price: 1500,
         },
         {
@@ -558,7 +556,7 @@ export const SYSTEMS: PricingTab = {
         {
           id: 'reminders',
           name: 'Payment reminders',
-          description: 'Overdue reminders by email or WhatsApp.',
+          description: 'Overdue reminders by email or chat message.',
           price: 1500,
         },
         {
@@ -597,9 +595,9 @@ export const SYSTEMS: PricingTab = {
       addOns: [
         {
           id: 'whatsapp',
-          name: 'WhatsApp chats on each lead',
+          name: 'Customer chats on each lead',
           description:
-            'See and reply to WhatsApp chats from the lead. Message fees paid by you to Meta.',
+            'See and reply to customer chats from the lead. Message fees are paid by you to the provider.',
           price: 3500,
         },
         {
@@ -668,9 +666,9 @@ export const SYSTEMS: PricingTab = {
         },
         {
           id: 'whatsapp',
-          name: 'WhatsApp reminders',
+          name: 'Reminder messages',
           description:
-            'Class and fee reminders on WhatsApp. Message fees paid by you to Meta.',
+            'Class and fee reminders. Message fees are paid by you to the provider.',
           price: 1500,
         },
         {
@@ -748,9 +746,9 @@ export const SYSTEMS: PricingTab = {
         },
         {
           id: 'whatsapp',
-          name: 'WhatsApp reminders',
+          name: 'Reminder messages',
           description:
-            'Renewal and class reminders on WhatsApp. Message fees paid by you to Meta.',
+            'Renewal and class reminders. Message fees are paid by you to the provider.',
           price: 1500,
         },
         {
@@ -858,7 +856,7 @@ export const WEBSITES: PricingTab = {
       includes: [
         CUSTOM_DESIGN,
         'Mobile responsive',
-        'WhatsApp, call and map buttons',
+        'Chat, call and map buttons',
         'Basic SEO',
         FIRST_YEAR,
       ],
@@ -885,7 +883,7 @@ export const WEBSITES: PricingTab = {
 export const AUTOMATION: PricingTab = {
   id: 'automation',
   label: 'Automation',
-  tagline: 'Reports, WhatsApp orders and chatbots',
+  tagline: 'Reports, orders and chatbots',
   noun: 'automation',
   layout: 'bento',
   bundles: [
@@ -898,16 +896,16 @@ export const AUTOMATION: PricingTab = {
       care: 'automation',
       includes: [
         'Scheduled sales, stock or booking reports',
-        'Sent to WhatsApp or email',
+        'Sent to your phone or email',
         'Alerts when something needs attention',
       ],
       runningCost:
-        'WhatsApp message fees are paid by you to Meta. Email is free',
+        'Message fees are paid by you to the provider. Email is free',
     },
     {
       id: 'whatsapp-orders',
-      name: 'WhatsApp orders',
-      summary: 'Orders on WhatsApp, saved for you.',
+      name: 'Chat orders',
+      summary: 'Orders by message, saved for you.',
       price: 1100,
       from: true,
       care: 'automation',
@@ -915,7 +913,7 @@ export const AUTOMATION: PricingTab = {
         'Orders saved to Google Sheets',
         'Auto-reply to customers',
         'Staff alerts for new orders',
-        'WhatsApp Business API setup',
+        'Business messaging setup',
       ],
       runningCost:
         'Meta must approve your number, and message fees are paid by you to Meta',
@@ -928,7 +926,7 @@ export const AUTOMATION: PricingTab = {
       from: true,
       care: 'automation',
       includes: [
-        'Website or WhatsApp chatbot',
+        'For your website or business chat',
         'Trained on your prices, hours and FAQ',
         'Human handover',
       ],
@@ -1043,46 +1041,27 @@ export const TEMPLATE_SETUP = 'Set up with your logo, colours and content';
 
 export const BUSINESS_MAX_PAGES = 6;
 
-export interface TemplateAddOn extends AddOn {
-  perPage?: boolean;
-}
+/** Quoted after the order, so it has no price. */
+export type TemplateAddOn = Omit<AddOn, 'price'> & { perPage?: boolean };
 
 // Works like Spooky, the bot on this site, trained on the client's own details.
 const AI_CHATBOT: TemplateAddOn = {
   id: 'ai-chatbot',
   name: 'AI chatbot',
   description:
-    "Answers customers' questions about your prices, hours and services, day and night, and hands over to WhatsApp. Works like Spooky, the bot on this site.",
-  price: 500,
+    "Answers customers' questions about your prices, hours and services, day and night, and hands over to you. Works like Spooky, the bot on this site.",
   ai: true,
 };
 
-const LANGUAGES = {
+const LANGUAGES: TemplateAddOn = {
   id: 'languages',
   name: 'Extra language',
   description: 'Translated for you.',
   perLanguage: true,
 };
 
-// Store templates are for small shops, so they keep small-shop add-on prices.
-const STORE_TEMPLATE_PRICES: Record<string, number> = {
-  accounts: 800,
-  shipping: 1200,
-  loyalty: 1000,
-  reviews: 500,
-  languages: 400,
-  reports: 600,
-  alerts: 300,
-  'ai-shopping': 1200,
-  'ai-assistant': 1000,
-};
-
-const STORE_ADD_ONS = (
-  SYSTEMS.bundles.find((bundle) => bundle.id === 'online-store')?.addOns ?? []
-).map((item) => ({
-  ...item,
-  price: STORE_TEMPLATE_PRICES[item.id] ?? item.price,
-}));
+const STORE_ADD_ONS: TemplateAddOn[] =
+  SYSTEMS.bundles.find((bundle) => bundle.id === 'online-store')?.addOns ?? [];
 
 const TEMPLATE_ADD_ONS: Record<string, TemplateAddOn[]> = {
   starter: [
@@ -1090,16 +1069,14 @@ const TEMPLATE_ADD_ONS: Record<string, TemplateAddOn[]> = {
       id: 'cms',
       name: CONTENT_EDITOR,
       description: 'Change your text, photos and prices yourself.',
-      price: 300,
     },
     {
       id: 'chat',
       name: CHAT_INTEGRATION,
       description:
-        'Orders or bookings sent to your WhatsApp or Telegram. You confirm each one.',
-      price: 300,
+        'Orders or bookings sent to you as messages. You confirm each one.',
     },
-    { ...LANGUAGES, price: 200 },
+    LANGUAGES,
     AI_CHATBOT,
   ],
   business: [
@@ -1107,16 +1084,14 @@ const TEMPLATE_ADD_ONS: Record<string, TemplateAddOn[]> = {
       id: 'page',
       name: 'Extra page',
       description: `Up to ${BUSINESS_MAX_PAGES} pages in total, such as About or Contact.`,
-      price: 150,
       perPage: true,
     },
-    { ...LANGUAGES, price: 300 },
-    { ...ONLINE_PAYMENT, price: 700 },
+    LANGUAGES,
+    ONLINE_PAYMENT,
     {
       id: 'content',
       name: 'Products or projects added for you',
       description: 'Up to 30, from your list and photos.',
-      price: 200,
     },
     AI_CHATBOT,
   ],
@@ -1125,7 +1100,6 @@ const TEMPLATE_ADD_ONS: Record<string, TemplateAddOn[]> = {
       id: 'page-editor',
       name: 'Content editor for banners and pages',
       description: 'Change your home banners, photos and page text yourself.',
-      price: 500,
     },
     // The template already loads 50 products, so the import add-on is left out.
     ...STORE_ADD_ONS.filter((item) => item.id !== 'import'),
@@ -1140,7 +1114,6 @@ const TEMPLATE_OWN_ADD_ONS: Record<string, TemplateAddOn[]> = {
       name: 'Extra products added for you',
       description:
         'Up to 20 more products, each cut out, hung on the line and measured.',
-      price: 800,
     },
   ],
 };

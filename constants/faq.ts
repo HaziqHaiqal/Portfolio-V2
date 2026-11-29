@@ -11,7 +11,7 @@ const [WEBSITE, SYSTEM] = TAKEOVER.options;
 export const SERVICE_FAQ = [
   {
     question: 'How do we get started?',
-    answer: `Pick a package or a template, or build an estimate for a system, and send it on WhatsApp. I reply with a written scope and a fixed price, free of charge. Payment is ${PAYMENT_TERMS}.`,
+    answer: `Pick a package or a template, or build an estimate for a system, and send it to me. I reply with a written scope and a fixed price, free of charge. Payment is ${PAYMENT_TERMS}.`,
   },
   {
     question: 'What do you need from me?',
@@ -39,12 +39,12 @@ export const SERVICE_FAQ = [
   {
     question: 'Does automation work with the tools I already use?',
     answer:
-      'Yes. Each one connects to what you already use, such as WhatsApp, Google Sheets or email, and is tested with your real data before it goes live.',
+      'Yes. Each one connects to what you already use, such as chat apps, Google Sheets or email, and is tested with your real data before it goes live.',
   },
   {
     question: 'Can I pay over time?',
     answer:
-      'Yes. Instalments can be arranged for any package, and online stores or ordering systems can pay part of the price from their sales. Ask on WhatsApp. The plan is agreed in writing before work starts.',
+      'Yes. Instalments can be arranged for any package, and online stores or ordering systems can pay part of the price from their sales. Just ask. The plan is agreed in writing before work starts.',
   },
   {
     question: "What if I'm not happy with the work?",
