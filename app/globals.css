@@ -1720,6 +1720,18 @@ html:has([data-template-root]) {
   animation: spooky-bob 3.2s ease-in-out infinite;
 }
 
+/* Waits a moment, so a chat that's already loaded opens without a flash. */
+@keyframes spooky-arrive {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+.spooky-loading {
+  animation: spooky-arrive 0.3s ease-out 0.12s backwards;
+}
+
 .spooky-look {
   transition: transform 0.2s ease-out;
 }
@@ -1742,6 +1754,7 @@ html:has([data-template-root]) {
 @media (prefers-reduced-motion: reduce) {
   .spooky-eye,
   .spooky-bob,
+  .spooky-loading,
   .spooky-dot,
   .spooky-face,
   .spooky-waving .spooky-arm {

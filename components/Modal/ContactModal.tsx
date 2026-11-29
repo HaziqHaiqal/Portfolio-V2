@@ -7,10 +7,17 @@ import { X } from 'lucide-react';
 import { useUIStore } from '@lib/stores';
 import type { Profile } from '@lib/supabase';
 import SpookyBot from '@components/Common/SpookyBot';
+import SpookyLoading from './SpookyLoading';
 
 const ContactSection = dynamic(() => import('@components/ContactSection'), {
   ssr: false,
+  loading: () => <SpookyLoading />,
 });
+
+const preload = () => {
+  import('@components/ContactSection').catch(() => {});
+};
+const PRELOAD_AFTER = 2000;
 
 const GREETED_KEY = 'spooky-greeted-at';
 const GREET_EVERY = 10 * 60 * 1000;
@@ -61,6 +68,11 @@ const ContactModal = ({ profile }: ContactModalProps) => {
       }, GREET_FOR);
     };
     schedule();
+    return () => clearTimeout(timer);
+  }, []);
+
+  useEffect(() => {
+    const timer = window.setTimeout(preload, PRELOAD_AFTER);
     return () => clearTimeout(timer);
   }, []);
 
@@ -118,6 +130,8 @@ const ContactModal = ({ profile }: ContactModalProps) => {
           <m.button
             key="contact-launcher"
             onClick={toggleContact}
+            onPointerEnter={preload}
+            onFocus={preload}
             className="group fixed bottom-[max(0.5rem,env(safe-area-inset-bottom))] right-3 z-[70] flex h-12 w-12 items-center justify-center overflow-visible rounded-full outline-none transition-[bottom] duration-200 ease-out focus-visible:ring-4 focus-visible:ring-emerald-400/30 motion-reduce:transition-none sm:bottom-6 sm:right-6 sm:h-14 sm:w-14 [html[data-quote-bar]_&]:bottom-[var(--spooky-lift)]"
             initial={{ opacity: 0, scale: 0.5 }}
             animate={{ opacity: 1, scale: 1 }}

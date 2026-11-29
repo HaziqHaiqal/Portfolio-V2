@@ -7,6 +7,7 @@ import { SiGithub, SiLinkedin, SiWhatsapp } from 'react-icons/si';
 import { DEFAULT_CONTACT } from '@constants/contact';
 import type { Profile } from '@lib/supabase';
 import SpookyBot, { type SpookyMood } from '@components/Common/SpookyBot';
+import TerminalBar from '@components/Modal/TerminalBar';
 
 interface ContactSectionProps {
   profile: Partial<Profile> | null;
@@ -90,7 +91,6 @@ const ContactSection = ({ profile }: ContactSectionProps) => {
   const t = {
     panel: 'bg-white dark:bg-gray-800',
     border: 'border-gray-200 dark:border-gray-700/60',
-    chromeText: 'text-gray-400 dark:text-gray-400',
     heading: 'text-gray-900 dark:text-gray-100',
     body: 'text-gray-600 dark:text-gray-400',
     screen:
@@ -393,37 +393,25 @@ const ContactSection = ({ profile }: ContactSectionProps) => {
 
   return (
     <div className={`flex h-full flex-col ${t.panel}`}>
-      <header
-        className={`flex flex-shrink-0 items-center gap-3 ${GUTTER} h-12 border-b ${t.border}`}
-      >
-        <div className="flex w-20 items-center gap-2" aria-hidden="true">
-          <span className="h-3 w-3 rounded-full bg-[#ff5f57]" />
-          <span className="h-3 w-3 rounded-full bg-[#febc2e]" />
-          <span className="h-3 w-3 rounded-full bg-[#28c840]" />
-        </div>
-        <span className={`flex-1 text-center text-sm ${t.chromeText}`}>
-          Say hello
-        </span>
-        <div className="flex w-20 justify-end">
-          {entries.length > 0 && (
-            <button
-              type="button"
-              onClick={() => {
-                setEntries([]);
-                turnsRef.current = [];
-                react('surprised', 1500);
-                inputRef.current?.focus();
-              }}
-              className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-1 text-xs transition-colors ${t.clearBtn}`}
-              aria-label="Clear the screen"
-              title="Clear the screen"
-            >
-              <Trash2 size={13} />
-              <span className="hidden sm:inline">Clear</span>
-            </button>
-          )}
-        </div>
-      </header>
+      <TerminalBar>
+        {entries.length > 0 && (
+          <button
+            type="button"
+            onClick={() => {
+              setEntries([]);
+              turnsRef.current = [];
+              react('surprised', 1500);
+              inputRef.current?.focus();
+            }}
+            className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-1 text-xs transition-colors ${t.clearBtn}`}
+            aria-label="Clear the screen"
+            title="Clear the screen"
+          >
+            <Trash2 size={13} />
+            <span className="hidden sm:inline">Clear</span>
+          </button>
+        )}
+      </TerminalBar>
 
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain">
         <div className={`flex-shrink-0 ${GUTTER} pb-6 pt-8`}>

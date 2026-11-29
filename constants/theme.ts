@@ -33,6 +33,8 @@ export const themeClasses = {
 
   navbar:
     'bg-white/70 border-white/20 dark:bg-gray-800/70 dark:border-gray-700/20',
+  navbarSolid:
+    'bg-white border-white/20 dark:bg-gray-800 dark:border-gray-700/20',
   modal: 'bg-white border-gray-200 dark:bg-gray-800 dark:border-gray-700',
 } as const;
 

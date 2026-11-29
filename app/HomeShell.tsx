@@ -36,7 +36,7 @@ export default function HomeShell({
 
   return (
     <div
-      className="relative flex min-h-screen flex-col overflow-hidden transition-all duration-500"
+      className="relative flex min-h-dvh flex-col overflow-hidden transition-all duration-500"
       suppressHydrationWarning
     >
       <div className={`relative flex-1 ${classes.bg.primary}`}>
