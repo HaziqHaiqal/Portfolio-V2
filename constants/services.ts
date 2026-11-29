@@ -302,7 +302,7 @@ export const PHONE_APP: AddOn = {
 
 export const SYSTEMS: PricingTab = {
   id: 'systems',
-  label: 'Systems & apps',
+  label: 'Systems & Apps',
   tagline: 'Bookings, orders and payments, on the web or as a phone app',
   noun: 'system',
   layout: 'builder',
@@ -845,7 +845,7 @@ export const WEBSITES: PricingTab = {
   promoTarget: WEBSITE_PROMO_TARGET.id,
   seeAlso: {
     text: "Need bookings, payments or a phone app? That's a system.",
-    label: 'See Systems & apps',
+    label: 'See Systems & Apps',
     tab: SYSTEMS.id,
   },
   bundles: [

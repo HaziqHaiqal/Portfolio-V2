@@ -294,7 +294,7 @@ export function buildTopics(
         'Pick what you want to build, then the features it needs:',
         points(SYSTEMS.bundles.map((item) => `${item.name}: ${price(item)}`)),
         `Every system works on phones and computers, and installs like an app. Want it on the App Store and Google Play too? That's ${PHONE_APP_PRICE}.`,
-        'Each one comes with logins, daily backups and an admin dashboard. Try the estimate builder under Systems & apps on the Services page for an exact price!'
+        'Each one comes with logins, daily backups and an admin dashboard. Try the estimate builder under Systems & Apps on the Services page for an exact price!'
       ),
     },
     ...SYSTEMS.bundles.map((item) =>
@@ -345,7 +345,7 @@ export function buildTopics(
       answer: lines(
         'Yep, Haziq builds Android and iOS apps!',
         `Pick the system your app runs, like bookings or members (from ${SYSTEMS_FROM}), then add the App Store and Google Play version for ${PHONE_APP_PRICE}.`,
-        'The estimate builder under Systems & apps on the Services page shows the total, or just type whatsapp for a free quote.',
+        'The estimate builder under Systems & Apps on the Services page shows the total, or just type whatsapp for a free quote.',
         PHONE_APP.description
       ),
     },
