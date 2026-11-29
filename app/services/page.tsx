@@ -37,7 +37,7 @@ import SectionHeader from '@components/Common/SectionHeader';
 import Packages from '@components/Service/Packages';
 import type { SystemDemos } from '@components/Service/SystemBuilder';
 import ServiceTabs, { type ServiceTab } from '@components/Service/ServiceTabs';
-import TemplateGallery from '@components/Service/TemplateGallery';
+import DemoSpotlight from '@components/Service/DemoSpotlight';
 import FaqList from '@components/Service/FaqList';
 import Maintenance from '@components/Service/Maintenance';
 import { PromoProvider } from '@components/Promo/PromoProvider';
@@ -170,7 +170,7 @@ export default async function ServicePage() {
                 __html: JSON.stringify(JSON_LD).replace(/</g, '\\u003c'),
               }}
             />
-            <section className="px-6 pb-20 pt-28 sm:px-10 md:pb-28 md:pt-40 lg:px-16">
+            <section className="px-6 pb-20 pt-28 max-sm:min-h-svh sm:px-10 md:pb-28 md:pt-40 lg:px-16">
               <div className="mx-auto max-w-6xl">
                 <SectionHeader
                   icon={PlayCircle}
@@ -178,12 +178,10 @@ export default async function ServicePage() {
                   accentClass={GREEN.icon}
                   gradientClass={GREEN.bar}
                 />
-                <TemplateGallery
+                <DemoSpotlight
                   templates={templates}
                   whatsappHref={whatsappUrl}
                   deals={deals}
-                  limit={6}
-                  seeAllHref="/services/demos"
                 />
               </div>
             </section>

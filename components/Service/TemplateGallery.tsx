@@ -1,10 +1,8 @@
 'use client';
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import Link from 'next/link';
 import * as Select from '@radix-ui/react-select';
 import {
-  ArrowRight,
   Check,
   ChevronDown,
   LayoutGrid,
@@ -31,11 +29,10 @@ import { HANDOFF, takeHandoff } from '@lib/handoff';
 import UniversalImage from '@components/Media/UniversalImage';
 import { PromoPrice } from '@components/Promo/PromoParts';
 import TemplateOrder from './TemplateOrder';
-import CardCarousel from './CardCarousel';
 import { SIDE, TRY } from './PriceParts';
 
 const ALL = 'all';
-// Two rows on desktop; the page often opens scrolled to the gallery.
+// Two rows on desktop.
 const EAGER_PREVIEWS = 4;
 // The standout features shown on each card; the order window lists them all.
 const HIGHLIGHTS = 3;
@@ -67,7 +64,7 @@ function Meta({ template }: { template: WebsiteTemplate }) {
 }
 
 /** The biggest saving on this template, from sales or from codes. */
-function bestOffer(
+export function bestOffer(
   deals: FeaturedDeal[],
   template: WebsiteTemplate,
   sales: boolean
@@ -151,7 +148,7 @@ function CardBody({
           {priceNote}
         </p>
         <div
-          className={`mt-4 flex items-center gap-2 ${list ? 'sm:max-w-sm' : ''}`}
+          className={`mt-4 flex flex-wrap items-center gap-2 ${list ? 'sm:max-w-sm' : ''}`}
         >
           {actions}
         </div>
@@ -164,15 +161,11 @@ export default function TemplateGallery({
   templates,
   whatsappHref,
   deals = [],
-  limit,
-  seeAllHref,
 }: {
   templates: WebsiteTemplate[];
   whatsappHref: string;
   /** Running deals; the best one for each template gets a badge. */
   deals?: FeaturedDeal[];
-  limit?: number;
-  seeAllHref?: string;
 }) {
   const root = useRef<HTMLDivElement>(null);
   const [category, setCategory] = useState(ALL);
@@ -221,17 +214,8 @@ export default function TemplateGallery({
     category === ALL
       ? items
       : items.filter((item) => item.category === category);
-  // One per category leads "All", in the admin's sort order.
-  const firsts = categories
-    .map((c) => items.find((item) => item.category === c.id))
-    .filter((item): item is WebsiteTemplate => Boolean(item))
-    .sort((a, b) => items.indexOf(a) - items.indexOf(b));
-  const featured =
-    category === ALL
-      ? [...firsts, ...items.filter((item) => !firsts.includes(item))]
-      : matching;
-  const visible = limit ? featured.slice(0, limit) : matching.slice(0, shown);
-  const hidden = (limit ? items.length : matching.length) - visible.length;
+  const visible = matching.slice(0, shown);
+  const hidden = matching.length - visible.length;
 
   const filters = [{ id: ALL, label: 'All' }, ...categories];
 
@@ -306,7 +290,11 @@ export default function TemplateGallery({
           priceNote={`${pkg.bundle.name} package, ready-made design`}
           actions={
             <>
-              <a href={template.demo_url ?? undefined} className={TRY}>
+              {/* Order drops to its own full line on narrow cards. */}
+              <a
+                href={template.demo_url ?? undefined}
+                className={`${TRY} !min-w-[9.5rem] !grow-[99]`}
+              >
                 <PlayCircle size={18} aria-hidden="true" />
                 Try it live
               </a>
@@ -314,10 +302,10 @@ export default function TemplateGallery({
                 type="button"
                 onClick={() => setOrdering(template)}
                 aria-label={`Order ${template.name}`}
-                title="Order"
-                className={`${SIDE} w-12 !px-0`}
+                className={`${SIDE} grow gap-2`}
               >
                 <ShoppingCart size={20} aria-hidden="true" />
+                Order
               </button>
             </>
           }
@@ -325,9 +313,6 @@ export default function TemplateGallery({
       </div>
     );
   });
-
-  // The Services page shows a preview, which swipes on phones.
-  const carousel = Boolean(limit) && layout === 'grid';
 
   return (
     <div ref={root} className="scroll-mt-28">
@@ -441,46 +426,28 @@ export default function TemplateGallery({
         </div>
       </div>
 
-      {carousel ? (
-        <CardCarousel
-          label="Live demos"
-          className="-mx-6 flex snap-x snap-mandatory scroll-px-6 gap-4 overflow-x-auto px-6 pb-4 [scrollbar-width:none] sm:mx-0 sm:grid sm:grid-cols-2 sm:gap-5 sm:overflow-visible sm:p-0 lg:grid-cols-3"
-          itemClassName="w-[85%] shrink-0 snap-start sm:w-auto"
-          dotsClassName="sm:hidden"
-        >
-          {cards}
-        </CardCarousel>
-      ) : (
-        <ul
-          className={
-            layout === 'grid'
-              ? 'grid gap-5 sm:grid-cols-2 lg:grid-cols-3'
-              : 'space-y-4'
-          }
-        >
-          {cards.map((card) => (
-            <li key={card.key}>{card}</li>
-          ))}
-        </ul>
-      )}
+      <ul
+        className={
+          layout === 'grid'
+            ? 'grid gap-5 sm:grid-cols-2 lg:grid-cols-3'
+            : 'space-y-4'
+        }
+      >
+        {cards.map((card) => (
+          <li key={card.key}>{card}</li>
+        ))}
+      </ul>
 
       {hidden > 0 && (
         <div className="mt-10 flex justify-center">
-          {limit && seeAllHref ? (
-            <Link href={seeAllHref} className={`${SECONDARY} px-6`}>
-              See all {items.length} demos
-              <ArrowRight size={15} aria-hidden="true" />
-            </Link>
-          ) : (
-            <button
-              type="button"
-              onClick={() => setShown((count) => count + PAGE_SIZE)}
-              className={`${SECONDARY} px-6`}
-            >
-              Load more
-              <span className="text-gray-400">({hidden})</span>
-            </button>
-          )}
+          <button
+            type="button"
+            onClick={() => setShown((count) => count + PAGE_SIZE)}
+            className={`${SECONDARY} px-6`}
+          >
+            Load more
+            <span className="text-gray-400">({hidden})</span>
+          </button>
         </div>
       )}
 
