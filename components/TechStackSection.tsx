@@ -169,7 +169,7 @@ const TechStackSection = () => {
       <div className="relative z-10 mx-auto max-w-7xl">
         <SectionHeader
           icon={Code2}
-          title="Tech Stack"
+          title="Skills"
           accentClass="text-blue-500"
           gradientClass="from-blue-600 to-blue-400"
         />
@@ -211,9 +211,6 @@ const TechStackSection = () => {
               <li key={stack.name}>{stack.name}</li>
             ))}
           </ul>
-          <p className="mt-6 text-center text-sm text-gray-500 dark:text-gray-400">
-            Drag to spin it.
-          </p>
         </Reveal>
       </div>
     </section>

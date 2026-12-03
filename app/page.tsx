@@ -6,6 +6,7 @@ import HomeShell from './HomeShell';
 import HeroSection from '@components/HeroSection';
 import ActivitySlot from '@components/ActivitySlot';
 import TechStackSection from '@components/TechStackSection';
+import InterestsSection from '@components/InterestsSection';
 import ExperienceSection from '@components/ExperienceSection';
 import EducationSection from '@components/EducationSection';
 import GetInTouchSection from '@components/GetInTouchSection';
@@ -20,7 +21,7 @@ export const metadata: Metadata = {
 // Always dynamic (the layout reads the theme cookie), so caching lives in the data layer.
 export default async function Home() {
   const portfolio = await getCachedPortfolio();
-  const { profile, experience, education } = portfolio;
+  const { profile, experience, education, interests } = portfolio;
 
   return (
     <>
@@ -35,6 +36,7 @@ export default async function Home() {
         <ExperienceSection experience={experience} />
         <EducationSection education={education} />
         <TechStackSection />
+        <InterestsSection interests={interests} />
         <GetInTouchSection profile={profile} />
       </HomeShell>
     </>

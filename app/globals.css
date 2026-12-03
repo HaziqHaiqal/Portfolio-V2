@@ -1720,3 +1720,77 @@ html:has([data-template-root]) {
     animation: none;
   }
 }
+
+.interest-spot {
+  --d: calc(var(--s) * 1.32cqw);
+  left: var(--px);
+}
+
+@media (min-width: 640px) {
+  .interest-spot {
+    --d: calc(var(--s) * 1cqw);
+    left: var(--x);
+  }
+}
+
+.interest-slap {
+  opacity: 0;
+  transform: scale(1.7) rotate(calc(var(--r) + 25deg));
+}
+
+.interest-go .interest-slap {
+  animation: interest-slap 0.5s cubic-bezier(0.2, 0.9, 0.3, 1.2) var(--delay)
+    both;
+}
+
+@keyframes interest-slap {
+  0% {
+    opacity: 0;
+    transform: scale(1.7) rotate(calc(var(--r) + 25deg));
+  }
+  55% {
+    opacity: 1;
+    transform: scale(0.93) rotate(var(--r));
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) rotate(var(--r));
+  }
+}
+
+.interest-bob {
+  animation: interest-bob var(--t) ease-in-out infinite alternate;
+}
+
+@keyframes interest-bob {
+  to {
+    transform: translateY(-7px);
+  }
+}
+
+.interest-disc {
+  width: var(--d);
+  border-width: calc(var(--d) * 0.055);
+  font-size: max(11px, calc(var(--d) * 0.125));
+  transition:
+    transform 0.25s ease-out,
+    box-shadow 0.25s;
+}
+
+.interest-disc:hover {
+  transform: rotate(calc(-1 * var(--r))) scale(1.1);
+  box-shadow: 0 22px 30px -10px rgba(0, 0, 0, 0.6);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .interest-slap,
+  .interest-go .interest-slap {
+    animation: none;
+    opacity: 1;
+    transform: rotate(var(--r));
+  }
+
+  .interest-bob {
+    animation: none;
+  }
+}
