@@ -5,8 +5,6 @@ export interface ProjectProps {
   longDescription?: string;
   tech: string;
   year: string;
-  gradient: string;
-  commits: string;
   languages: string[];
   category: string;
   projectUrl?: string;

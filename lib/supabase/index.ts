@@ -8,7 +8,8 @@ export type {
   Project,
   ProjectImage,
   Interest,
-  Upload,
+  ProjectImageRow,
+  ProfileStatus,
   PromoCode,
   WebsiteTemplate,
 } from './types';

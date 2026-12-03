@@ -9,6 +9,8 @@ export type NullableWritable<T> = {
   [K in keyof T]?: T[K] | null;
 };
 
+export type ProfileStatus = 'available' | 'busy' | 'unavailable';
+
 export interface Profile {
   id: string;
   full_name: string;
@@ -20,17 +22,12 @@ export interface Profile {
   phone?: string;
   email?: string;
   profile_image_url?: string;
-  resume_url?: string;
   linkedin_url?: string;
   github_url?: string;
   whatsapp_url?: string;
-  website_url?: string;
-  status?: string;
+  status: ProfileStatus;
   response_time?: string;
   years_coding?: number;
-  projects_count?: number;
-  lines_of_code?: string;
-  coffee_consumed?: string;
   created_at?: string;
   updated_at?: string;
 }
@@ -39,7 +36,6 @@ export interface Company {
   id: string;
   name: string;
   logo_url?: string;
-  website_url?: string;
   created_at?: string;
   updated_at?: string;
 }
@@ -51,11 +47,9 @@ export interface Experience {
   start_date: string;
   end_date?: string;
   is_current: boolean;
-  location?: string;
   description?: string;
   responsibilities?: string[];
   technologies?: string[];
-  achievements?: string[];
   is_visible: boolean;
   created_at?: string;
   updated_at?: string;
@@ -72,16 +66,12 @@ export interface Education {
   start_date: string;
   end_date?: string;
   is_current: boolean;
-  gpa?: number;
   grade?: string;
-  location?: string;
   description?: string;
   achievements?: string[];
   activities?: string[];
-  logo_url?: string;
   created_at?: string;
   updated_at?: string;
-  sort_order?: number;
 }
 
 export interface Skill {
@@ -110,13 +100,9 @@ export interface Project {
   demo_url?: string;
   primary_tech?: string;
   tech_stack?: string[];
-  commits_count?: string;
   team_size?: string;
   duration?: string;
   features?: string[];
-  challenges_solved?: string[];
-  gradient_from?: string;
-  gradient_to?: string;
   thumbnail_url?: string;
   sort_order: number;
   created_at?: string;
@@ -144,15 +130,15 @@ export interface Interest {
   updated_at?: string;
 }
 
-export interface Upload {
+export interface ProjectImageRow {
   id: string;
-  file_url: string;
-  alt_text?: string;
+  project_id: string;
+  url: string;
+  storage_path?: string;
+  alt: string;
   caption?: string;
-  entity_id: string;
-  entity_type: string;
-  field_name: string;
   sort_order: number;
+  created_at?: string;
 }
 
 export interface PromoCode {

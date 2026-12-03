@@ -28,7 +28,6 @@ import {
   FolderKanban,
   GripVertical,
   ImageIcon,
-  Lightbulb,
   Loader2,
   Plus,
   Save,
@@ -36,7 +35,8 @@ import {
 } from 'lucide-react';
 import { SiGithub } from 'react-icons/si';
 
-import { createBrowserSupabase } from '@lib/supabase/browser';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { errorText, unwrap } from '@lib/actionResult';
 import {
   createProjectAction,
   upsertProjectAction,
@@ -58,7 +58,11 @@ import {
 import UniversalUpload, {
   type UniversalUploadHandle,
 } from '@components/Media/UniversalUpload';
-import { getFiles, deleteFileById, type UploadedFile } from '@lib/fileManager';
+import {
+  getProjectImages,
+  deleteProjectImage,
+  type UploadedFile,
+} from '@lib/fileManager';
 import {
   BulletList,
   CardCover,
@@ -78,6 +82,7 @@ import {
   TagInput,
   ToggleRow,
   Toolbar,
+  useAdminList,
   useConfirm,
 } from '@components/Admin/shared';
 import { listContainer } from '@constants/motion';
@@ -92,7 +97,6 @@ interface ProjectData {
   long_description: string;
   tech_stack: string[];
   features: string[];
-  challenges_solved: string[];
   project_url: string;
   github_url: string;
   demo_url: string;
@@ -104,11 +108,8 @@ interface ProjectData {
   primary_tech: string;
   team_size: string;
   duration: string;
-  commits_count: string;
   is_visible: boolean;
   sort_order: number;
-  gradient_from: string;
-  gradient_to: string;
 }
 
 const initialProjectData: ProjectData = {
@@ -117,7 +118,6 @@ const initialProjectData: ProjectData = {
   long_description: '',
   tech_stack: [],
   features: [],
-  challenges_solved: [],
   project_url: '',
   github_url: '',
   demo_url: '',
@@ -129,11 +129,8 @@ const initialProjectData: ProjectData = {
   primary_tech: '',
   team_size: '1',
   duration: '',
-  commits_count: '',
   is_visible: true,
   sort_order: 0,
-  gradient_from: '#2563EB',
-  gradient_to: '#7C3AED',
 };
 
 const normalizeProjectData = (
@@ -154,31 +151,42 @@ const normalizeProjectData = (
   primary_tech: project?.primary_tech || '',
   team_size: project?.team_size || '1',
   duration: project?.duration || '',
-  commits_count: project?.commits_count || '',
-  gradient_from: project?.gradient_from || initialProjectData.gradient_from,
-  gradient_to: project?.gradient_to || initialProjectData.gradient_to,
   tech_stack: Array.isArray(project?.tech_stack) ? project.tech_stack : [],
   features: Array.isArray(project?.features) ? project.features : [],
-  challenges_solved: Array.isArray(project?.challenges_solved)
-    ? project.challenges_solved
-    : [],
   year: project?.year || new Date().getFullYear(),
   sort_order: project?.sort_order || 0,
   is_visible: project?.is_visible !== false,
 });
 
+async function loadProjects(db: SupabaseClient): Promise<ProjectData[]> {
+  const { data, error } = await db
+    .from('projects')
+    .select('*')
+    .order('sort_order', { ascending: true });
+  if (error) throw error;
+  return (data || []).map(normalizeProjectData);
+}
+
 export default function ProjectsEditor() {
-  const [projects, setProjects] = useState<ProjectData[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
-  const [editingProject, setEditingProject] = useState<ProjectData | null>(
-    null
-  );
-  const [showForm, setShowForm] = useState(false);
-  const [query, setQuery] = useState('');
+  const {
+    items: projects,
+    setItems: setProjects,
+    loading,
+    reload,
+    query,
+    setQuery,
+    editing,
+    formOpen,
+    openCreate,
+    openEdit,
+    closeForm,
+    saving,
+    save,
+    remove,
+    update,
+    confirmDelete,
+  } = useAdminList({ name: 'projects', load: loadProjects });
   const [categoryFilter, setCategoryFilter] = useState('all');
-  const supabase = createBrowserSupabase();
-  const confirmDelete = useConfirm<ProjectData>();
   const sensors = useSensors(
     useSensor(PointerSensor),
     useSensor(KeyboardSensor, {
@@ -186,92 +194,37 @@ export default function ProjectsEditor() {
     })
   );
 
-  const [reloadKey, setReloadKey] = useState(0);
-  const reloadProjects = () => setReloadKey((key) => key + 1);
+  const handleDelete = (project: ProjectData) =>
+    remove(() => deleteProjectAction(project.id!), {
+      success: `Deleted "${project.title}"`,
+      failure: 'Could not delete project',
+    });
 
-  useEffect(() => {
-    let active = true;
-    const load = async () => {
-      try {
-        const { data, error } = await supabase
-          .from('projects')
-          .select('*')
-          .order('sort_order', { ascending: true });
-        if (!active) return;
-
-        if (error) {
-          console.error('Error loading projects:', error);
-          toast.error('Could not load projects');
-          return;
-        }
-
-        setProjects((data || []).map(normalizeProjectData));
-      } catch (error) {
-        console.error('Error:', error);
-        toast.error('Could not load projects');
-      } finally {
-        setLoading(false);
-      }
+  const handleSave = (projectData: ProjectData) => {
+    const row = {
+      ...projectData,
+      start_date: projectData.start_date || null,
+      end_date: projectData.end_date || null,
     };
-    load();
-    return () => {
-      active = false;
-    };
-  }, [supabase, reloadKey]);
-
-  const handleDelete = async (project: ProjectData) => {
-    try {
-      await deleteProjectAction(project.id!);
-      toast.success(`Deleted "${project.title}"`);
-      reloadProjects();
-    } catch (error) {
-      console.error('Error:', error);
-      toast.error('Could not delete project');
-    }
-  };
-
-  const handleSave = async (projectData: ProjectData) => {
-    setSaving(true);
-    try {
-      const row = {
-        ...projectData,
-        start_date: projectData.start_date || null,
-        end_date: projectData.end_date || null,
-      };
-      if (editingProject?.id) {
-        await upsertProjectAction({ ...row, id: editingProject.id });
-      } else {
-        await createProjectAction(row);
+    const id = editing?.id;
+    return save(
+      () =>
+        id ? upsertProjectAction({ ...row, id }) : createProjectAction(row),
+      {
+        success: id ? 'Project updated' : 'Project created',
+        failure: 'Could not save project',
       }
-      toast.success(editingProject?.id ? 'Project updated' : 'Project created');
-      setShowForm(false);
-      setEditingProject(null);
-      reloadProjects();
-    } catch (error) {
-      console.error('Error:', error);
-      toast.error('Could not save project');
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const toggleVisible = async (project: ProjectData) => {
-    setProjects((prev) =>
-      prev.map((p) =>
-        p.id === project.id ? { ...p, is_visible: !p.is_visible } : p
-      )
     );
-    try {
-      await upsertProjectAction({
-        id: project.id,
-        is_visible: !project.is_visible,
-      });
-      reloadProjects();
-    } catch (error) {
-      console.error('Error:', error);
-      toast.error('Could not update project');
-      reloadProjects();
-    }
+  };
+
+  const toggleVisible = (project: ProjectData) => {
+    const is_visible = !project.is_visible;
+    return update(
+      project,
+      { is_visible },
+      () => upsertProjectAction({ id: project.id, is_visible }),
+      'Could not update project'
+    );
   };
 
   const handleReorder = async ({ active, over }: DragEndEvent) => {
@@ -285,11 +238,11 @@ export default function ProjectsEditor() {
     }));
     setProjects(next);
     try {
-      await reorderProjectsAction(next.map((p) => p.id!));
+      unwrap(await reorderProjectsAction(next.map((p) => p.id!)));
     } catch (error) {
-      console.error('Error:', error);
-      toast.error('Could not save the new order');
-      reloadProjects();
+      console.error('Error saving project order:', error);
+      toast.error(errorText(error, 'Could not save the new order'));
+      reload();
     }
   };
 
@@ -314,20 +267,12 @@ export default function ProjectsEditor() {
     setCategoryFilter('all');
   };
 
-  const startCreate = () => {
-    setEditingProject(null);
-    setShowForm(true);
-  };
-
-  if (showForm) {
+  if (formOpen) {
     return (
       <ProjectForm
-        project={editingProject || initialProjectData}
+        project={editing || initialProjectData}
         onSave={handleSave}
-        onCancel={() => {
-          setShowForm(false);
-          setEditingProject(null);
-        }}
+        onCancel={closeForm}
         saving={saving}
       />
     );
@@ -340,7 +285,7 @@ export default function ProjectsEditor() {
         title="Projects"
         description="The work you've built, shown on your portfolio."
         actions={
-          <Button size="sm" onClick={startCreate}>
+          <Button size="sm" onClick={openCreate}>
             <Plus className="h-4 w-4" />
             New project
           </Button>
@@ -396,7 +341,7 @@ export default function ProjectsEditor() {
                 Clear filters
               </Button>
             ) : (
-              <Button size="sm" onClick={startCreate}>
+              <Button size="sm" onClick={openCreate}>
                 <Plus className="h-4 w-4" />
                 New project
               </Button>
@@ -439,12 +384,7 @@ export default function ProjectsEditor() {
                               className="absolute inset-0 h-full w-full object-cover"
                             />
                           ) : (
-                            <div
-                              className="absolute inset-0 flex items-center justify-center"
-                              style={{
-                                background: `linear-gradient(135deg, ${project.gradient_from}33, ${project.gradient_to}33)`,
-                              }}
-                            >
+                            <div className="absolute inset-0 flex items-center justify-center bg-muted">
                               <ImageIcon className="h-5 w-5 text-muted-foreground" />
                             </div>
                           )}
@@ -498,10 +438,9 @@ export default function ProjectsEditor() {
                             </IconAction>
                           )}
                           <EditDeleteActions
-                            onEdit={() => {
-                              setEditingProject(normalizeProjectData(project));
-                              setShowForm(true);
-                            }}
+                            onEdit={() =>
+                              openEdit(normalizeProjectData(project))
+                            }
                             onDelete={() => confirmDelete.ask(project)}
                             extra={
                               <IconAction
@@ -642,9 +581,7 @@ function ProjectForm({ project, onSave, onCancel, saving }: ProjectFormProps) {
     const fetchImages = async () => {
       if (!formData.id) return;
       try {
-        setProjectImages(
-          await getFiles('project', formData.id, 'project_collection')
-        );
+        setProjectImages(await getProjectImages(formData.id));
       } catch (err) {
         console.error('Error loading project images:', err);
       }
@@ -656,7 +593,7 @@ function ProjectForm({ project, onSave, onCancel, saving }: ProjectFormProps) {
     setFormData((prev) => ({ ...prev, [field]: value }));
 
   const handleDeleteImage = async (img: UploadedFile) => {
-    const res = await deleteFileById(img.id);
+    const res = await deleteProjectImage(img.id);
     if (res.success) {
       setProjectImages((prev) => prev.filter((p) => p.id !== img.id));
       toast.success('Image deleted');
@@ -875,19 +812,6 @@ function ProjectForm({ project, onSave, onCancel, saving }: ProjectFormProps) {
           />
         </FormSection>
 
-        <FormSection
-          title="Challenges solved"
-          description="The hard parts, and what you did about them."
-        >
-          <BulletList
-            value={formData.challenges_solved}
-            onChange={(next) => set('challenges_solved', next)}
-            placeholder="Cut cold-start time from 4s to 300ms..."
-            icon={Lightbulb}
-            accent="copper"
-          />
-        </FormSection>
-
         <FormSection title="Links">
           <FormGrid>
             <Field label="Live project" htmlFor="project_url">
@@ -965,14 +889,6 @@ function ProjectForm({ project, onSave, onCancel, saving }: ProjectFormProps) {
                 value={formData.duration}
                 onChange={(e) => set('duration', e.target.value)}
                 placeholder="3 months"
-              />
-            </Field>
-            <Field label="Commits" htmlFor="commits_count">
-              <Input
-                id="commits_count"
-                value={formData.commits_count}
-                onChange={(e) => set('commits_count', e.target.value)}
-                placeholder="240"
               />
             </Field>
           </FormGrid>

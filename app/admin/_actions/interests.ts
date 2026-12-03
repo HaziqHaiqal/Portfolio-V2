@@ -3,21 +3,26 @@
 import { revalidatePath, revalidateTag } from 'next/cache';
 import { upsertInterest, deleteInterest, PORTFOLIO_TAG } from '@lib/data';
 import type { Interest, NullableWritable } from '@lib/supabase';
-import { requireAdminClient } from './auth';
+import { adminAction } from './auth';
+
+function refresh() {
+  revalidateTag(PORTFOLIO_TAG, 'max');
+  revalidatePath('/admin/interests');
+}
 
 export async function upsertInterestAction(
   row: NullableWritable<Interest> & { id?: string }
 ) {
-  const db = await requireAdminClient();
-  const result = await upsertInterest(db, row);
-  revalidateTag(PORTFOLIO_TAG, 'max');
-  revalidatePath('/admin/interests');
-  return result;
+  return adminAction(async (db) => {
+    const result = await upsertInterest(db, row);
+    refresh();
+    return result;
+  });
 }
 
 export async function deleteInterestAction(id: string) {
-  const db = await requireAdminClient();
-  await deleteInterest(db, id);
-  revalidateTag(PORTFOLIO_TAG, 'max');
-  revalidatePath('/admin/interests');
+  return adminAction(async (db) => {
+    await deleteInterest(db, id);
+    refresh();
+  });
 }

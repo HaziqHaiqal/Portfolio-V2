@@ -44,8 +44,7 @@ export async function upsertPromoCode(
   db: DB,
   row: NullableWritable<PromoCode> & { id?: string }
 ): Promise<PromoCode> {
-  const { id, ...patch } = row;
-  const payload = { ...patch, updated_at: new Date().toISOString() };
+  const { id, ...payload } = row;
 
   const { data, error } = id
     ? await db
@@ -67,7 +66,7 @@ export async function setPromoCodeUses(
 ): Promise<PromoCode> {
   const { data, error } = await db
     .from('promo_codes')
-    .update({ uses_count: uses, updated_at: new Date().toISOString() })
+    .update({ uses_count: uses })
     .eq('id', id)
     .select('*')
     .single();

@@ -1,28 +1,22 @@
 'use client';
 
-import { useState, useEffect, useMemo, useRef } from 'react';
+import { useState, useMemo } from 'react';
 import { m } from 'framer-motion';
-import { toast } from 'sonner';
 import {
   Award,
   Calendar,
   GraduationCap,
   Loader2,
-  MapPin,
   Plus,
   Save,
   Users,
 } from 'lucide-react';
 
-import { createBrowserSupabase } from '@lib/supabase/browser';
+import type { SupabaseClient } from '@supabase/supabase-js';
 import {
   upsertEducationAction,
   deleteEducationAction,
 } from '@app/admin/_actions/education';
-import UniversalUpload, {
-  type UniversalUploadHandle,
-} from '@components/Media/UniversalUpload';
-import UniversalImage from '@components/Media/UniversalImage';
 import { Button } from '@components/ui/button';
 import { Input } from '@components/ui/input';
 import { Switch } from '@components/ui/switch';
@@ -44,7 +38,7 @@ import {
   SearchInput,
   ToggleRow,
   Toolbar,
-  useConfirm,
+  useAdminList,
 } from '@components/Admin/shared';
 import { listContainer, listItem } from '@constants/motion';
 import { pluralize } from '@lib/format';
@@ -60,14 +54,10 @@ interface EducationData {
   start_date: string;
   end_date: string;
   is_current: boolean;
-  gpa: number;
   grade: string;
-  location: string;
   description: string;
   achievements: string[];
   activities: string[];
-  logo_url: string;
-  sort_order: number;
 }
 
 const initialEducationData: EducationData = {
@@ -79,14 +69,10 @@ const initialEducationData: EducationData = {
   start_date: '',
   end_date: '',
   is_current: false,
-  gpa: 0,
   grade: '',
-  location: '',
   description: '',
   achievements: [],
   activities: [],
-  logo_url: '',
-  sort_order: 0,
 };
 
 const normalizeEducationData = (
@@ -102,16 +88,12 @@ const normalizeEducationData = (
   start_date: education?.start_date ?? '',
   end_date: education?.end_date ?? '',
   is_current: education?.is_current ?? false,
-  gpa: Number(education?.gpa ?? 0) || 0,
   grade: education?.grade ?? '',
-  location: education?.location ?? '',
   description: education?.description ?? '',
   achievements: Array.isArray(education?.achievements)
     ? education.achievements
     : [],
   activities: Array.isArray(education?.activities) ? education.activities : [],
-  logo_url: education?.logo_url ?? '',
-  sort_order: education?.sort_order ?? 0,
 });
 
 const formatDate = (value?: string) => {
@@ -133,91 +115,61 @@ const formatDateRange = (
   return 'Dates not set';
 };
 
-const formatGrade = (gpa: number, grade: string) => {
-  if (gpa > 0 && grade) return `${gpa} GPA · ${grade}`;
-  if (gpa > 0) return `${gpa} GPA`;
-  return grade || null;
-};
+const toEducationRow = (data: EducationData) => ({
+  institution: data.institution.trim(),
+  degree: data.degree.trim(),
+  field_of_study: data.field_of_study || null,
+  specialization: data.specialization || null,
+  minor_subject: data.minor_subject || null,
+  start_date: data.start_date,
+  end_date: data.is_current ? null : data.end_date || null,
+  is_current: data.is_current,
+  grade: data.grade || null,
+  description: data.description || null,
+  achievements: data.achievements,
+  activities: data.activities,
+});
+
+async function loadEducations(db: SupabaseClient): Promise<EducationData[]> {
+  const { data, error } = await db
+    .from('education')
+    .select('*')
+    .order('is_current', { ascending: false })
+    .order('start_date', { ascending: false });
+  if (error) throw error;
+  return (data || []).map(normalizeEducationData);
+}
 
 export default function EducationEditor() {
-  const [educations, setEducations] = useState<EducationData[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
-  const [editingEducation, setEditingEducation] =
-    useState<EducationData | null>(null);
-  const [showForm, setShowForm] = useState(false);
-  const [query, setQuery] = useState('');
-  const supabase = createBrowserSupabase();
-  const confirmDelete = useConfirm<EducationData>();
+  const {
+    items: educations,
+    loading,
+    query,
+    setQuery,
+    editing,
+    formOpen,
+    openCreate,
+    openEdit,
+    closeForm,
+    saving,
+    save,
+    remove,
+    confirmDelete,
+  } = useAdminList({ name: 'education', load: loadEducations });
 
-  const [reloadKey, setReloadKey] = useState(0);
-  const reloadEducations = () => setReloadKey((key) => key + 1);
+  const handleDelete = (education: EducationData) =>
+    remove(() => deleteEducationAction(education.id!), {
+      success: 'Programme deleted',
+      failure: 'Could not delete programme',
+    });
 
-  useEffect(() => {
-    let active = true;
-    const load = async () => {
-      try {
-        const { data, error } = await supabase
-          .from('education')
-          .select('*')
-          .order('is_current', { ascending: false })
-          .order('start_date', { ascending: false });
-        if (!active) return;
-
-        if (error) {
-          console.error('Error loading educations:', error);
-          toast.error('Could not load education');
-          return;
-        }
-
-        setEducations((data || []).map(normalizeEducationData));
-      } catch (error) {
-        console.error('Error:', error);
-        toast.error('Could not load education');
-      } finally {
-        setLoading(false);
-      }
-    };
-    load();
-    return () => {
-      active = false;
-    };
-  }, [supabase, reloadKey]);
-
-  const handleDelete = async (education: EducationData) => {
-    try {
-      await deleteEducationAction(education.id!);
-      toast.success('Programme deleted');
-      reloadEducations();
-    } catch (error) {
-      console.error('Error:', error);
-      toast.error('Could not delete programme');
-    }
-  };
-
-  const handleSave = async (educationData: EducationData) => {
-    setSaving(true);
-
-    const dbData = { ...educationData };
-    delete (dbData as Partial<EducationData>).sort_order;
-    const payload = editingEducation?.id
-      ? { ...dbData, id: editingEducation.id }
-      : dbData;
-
-    try {
-      await upsertEducationAction(payload);
-      toast.success(
-        editingEducation?.id ? 'Programme updated' : 'Programme created'
-      );
-      setShowForm(false);
-      setEditingEducation(null);
-      reloadEducations();
-    } catch (error) {
-      console.error('Error:', error);
-      toast.error('Could not save programme');
-    } finally {
-      setSaving(false);
-    }
+  const handleSave = (educationData: EducationData) => {
+    const row = toEducationRow(educationData);
+    const id = editing?.id;
+    return save(() => upsertEducationAction(id ? { ...row, id } : row), {
+      success: id ? 'Programme updated' : 'Programme created',
+      failure: 'Could not save programme',
+    });
   };
 
   const filteredEducations = useMemo(() => {
@@ -227,15 +179,12 @@ export default function EducationEditor() {
       (education) =>
         education.institution.toLowerCase().includes(needle) ||
         education.degree.toLowerCase().includes(needle) ||
-        education.field_of_study.toLowerCase().includes(needle) ||
-        education.location.toLowerCase().includes(needle)
+        education.field_of_study.toLowerCase().includes(needle)
     );
   }, [educations, query]);
 
   type EducationGroup = {
     institution: string;
-    logo?: string;
-    location?: string;
     programs: EducationData[];
     totalYears: number;
   };
@@ -275,15 +224,8 @@ export default function EducationEditor() {
           );
         }, 0);
 
-        const primary = sortedPrograms[0];
         return {
           institution,
-          logo:
-            primary?.logo_url ||
-            sortedPrograms.find((program) => program.logo_url)?.logo_url,
-          location:
-            primary?.location ||
-            sortedPrograms.find((program) => program.location)?.location,
           programs: sortedPrograms,
           totalYears,
         };
@@ -299,20 +241,12 @@ export default function EducationEditor() {
       });
   }, [filteredEducations]);
 
-  const startCreate = () => {
-    setEditingEducation(null);
-    setShowForm(true);
-  };
-
-  if (showForm) {
+  if (formOpen) {
     return (
       <EducationForm
-        education={editingEducation || initialEducationData}
+        education={editing || initialEducationData}
         onSave={handleSave}
-        onCancel={() => {
-          setShowForm(false);
-          setEditingEducation(null);
-        }}
+        onCancel={closeForm}
         saving={saving}
       />
     );
@@ -325,7 +259,7 @@ export default function EducationEditor() {
         title="Education"
         description="The degrees and qualifications you've earned."
         actions={
-          <Button size="sm" onClick={startCreate}>
+          <Button size="sm" onClick={openCreate}>
             <Plus className="h-4 w-4" />
             New programme
           </Button>
@@ -367,7 +301,7 @@ export default function EducationEditor() {
                 Clear search
               </Button>
             ) : (
-              <Button size="sm" onClick={startCreate}>
+              <Button size="sm" onClick={openCreate}>
                 <Plus className="h-4 w-4" />
                 New programme
               </Button>
@@ -389,28 +323,12 @@ export default function EducationEditor() {
             >
               <header className="flex items-center gap-3 border-b border-border bg-surface-sunken/40 px-5 py-4">
                 <MediaTile className="h-11 w-11">
-                  {group.logo ? (
-                    <UniversalImage
-                      src={group.logo}
-                      alt={group.institution}
-                      width={44}
-                      height={44}
-                      className="h-11 w-11 object-cover"
-                    />
-                  ) : (
-                    <GraduationCap className="h-4 w-4" />
-                  )}
+                  <GraduationCap className="h-4 w-4" />
                 </MediaTile>
                 <div className="min-w-0 flex-1">
                   <h2 className="admin-display truncate text-base font-semibold text-foreground">
                     {group.institution}
                   </h2>
-                  {group.location && (
-                    <p className="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground">
-                      <MapPin className="h-3 w-3" />
-                      {group.location}
-                    </p>
-                  )}
                 </div>
                 <div className="shrink-0 text-right">
                   <p className="admin-display text-sm font-medium tabular-nums text-foreground">
@@ -430,7 +348,7 @@ export default function EducationEditor() {
                   className="absolute bottom-8 left-[26px] top-8 w-px bg-border"
                 />
                 {group.programs.map((program) => {
-                  const gradeLabel = formatGrade(program.gpa, program.grade);
+                  const gradeLabel = program.grade;
                   return (
                     <li key={program.id} className="relative flex gap-4 py-3">
                       <span
@@ -485,12 +403,9 @@ export default function EducationEditor() {
 
                           <div className="flex shrink-0 items-center gap-1">
                             <EditDeleteActions
-                              onEdit={() => {
-                                setEditingEducation(
-                                  normalizeEducationData(program)
-                                );
-                                setShowForm(true);
-                              }}
+                              onEdit={() =>
+                                openEdit(normalizeEducationData(program))
+                              }
                               onDelete={() => confirmDelete.ask(program)}
                             />
                           </div>
@@ -568,12 +483,9 @@ function EducationForm({
   onCancel,
   saving,
 }: EducationFormProps) {
-  const [formData, setFormData] = useState<EducationData>(() => ({
-    ...normalizeEducationData(education),
-    id: education.id || crypto.randomUUID(),
-  }));
-  const [committingUpload, setCommittingUpload] = useState(false);
-  const logoUploadRef = useRef<UniversalUploadHandle>(null);
+  const [formData, setFormData] = useState<EducationData>(() =>
+    normalizeEducationData(education)
+  );
 
   const set = <K extends keyof EducationData>(
     field: K,
@@ -582,26 +494,9 @@ function EducationForm({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-
-    let next = formData;
-    if (logoUploadRef.current?.hasPending()) {
-      setCommittingUpload(true);
-      try {
-        const result = await logoUploadRef.current.commitPending();
-        if (!result.ok) {
-          toast.error(`Logo upload failed: ${result.error}`);
-          return;
-        }
-        if (result.url) next = { ...next, logo_url: result.url };
-      } finally {
-        setCommittingUpload(false);
-      }
-    }
-
-    await onSave(next);
+    await onSave(formData);
   };
 
-  const busy = saving || committingUpload;
   const canSubmit = !!formData.institution.trim() && !!formData.degree.trim();
 
   return (
@@ -619,55 +514,25 @@ function EducationForm({
             <Button type="button" variant="ghost" size="sm" onClick={onCancel}>
               Cancel
             </Button>
-            <Button type="submit" size="sm" disabled={busy || !canSubmit}>
-              {busy ? (
+            <Button type="submit" size="sm" disabled={saving || !canSubmit}>
+              {saving ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
               ) : (
                 <Save className="h-3.5 w-3.5" />
               )}
-              {committingUpload
-                ? 'Uploading...'
-                : education.id
-                  ? 'Save changes'
-                  : 'Create programme'}
+              {education.id ? 'Save changes' : 'Create programme'}
             </Button>
           </FormActions>
         }
       >
         <FormSection title="Institution">
-          <FormGrid>
-            <Field label="Institution" htmlFor="institution" required>
-              <Input
-                id="institution"
-                value={formData.institution}
-                onChange={(e) => set('institution', e.target.value)}
-                placeholder="Universiti Malaya"
-                required
-              />
-            </Field>
-            <Field label="Location" htmlFor="location">
-              <Input
-                id="location"
-                value={formData.location}
-                onChange={(e) => set('location', e.target.value)}
-                placeholder="Kuala Lumpur, Malaysia"
-              />
-            </Field>
-          </FormGrid>
-
-          <Field
-            label="Institution logo"
-            hint="Shown beside the institution name."
-          >
-            <UniversalUpload
-              ref={logoUploadRef}
-              uploadType="company_logo"
-              entityId={formData.id!}
-              value={formData.logo_url}
-              onChange={(url: string) => set('logo_url', url)}
-              enableCrop={true}
-              cropAspect={1}
-              allowUrlInput={true}
+          <Field label="Institution" htmlFor="institution" required>
+            <Input
+              id="institution"
+              value={formData.institution}
+              onChange={(e) => set('institution', e.target.value)}
+              placeholder="Universiti Malaya"
+              required
             />
           </Field>
         </FormSection>
@@ -756,27 +621,14 @@ function EducationForm({
         </FormSection>
 
         <FormSection title="Results">
-          <FormGrid>
-            <Field label="GPA" htmlFor="gpa" hint="Leave at 0 to hide.">
-              <Input
-                id="gpa"
-                type="number"
-                step="0.01"
-                min="0"
-                max="5"
-                value={formData.gpa}
-                onChange={(e) => set('gpa', parseFloat(e.target.value) || 0)}
-              />
-            </Field>
-            <Field label="Grade" htmlFor="grade">
-              <Input
-                id="grade"
-                value={formData.grade}
-                onChange={(e) => set('grade', e.target.value)}
-                placeholder="First Class Honours"
-              />
-            </Field>
-          </FormGrid>
+          <Field label="Grade" htmlFor="grade">
+            <Input
+              id="grade"
+              value={formData.grade}
+              onChange={(e) => set('grade', e.target.value)}
+              placeholder="First Class Honours"
+            />
+          </Field>
         </FormSection>
 
         <FormSection title="Summary">

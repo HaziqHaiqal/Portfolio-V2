@@ -19,6 +19,7 @@ export {
   FormActions,
 } from './FormLayout';
 export { ConfirmDialog, useConfirm } from './ConfirmDialog';
+export { useAdminList } from './useAdminList';
 export { Modal } from './Modal';
 export { TagInput, BulletList } from './ListInput';
 export { ProficiencyBar, LevelMeter } from './Meter';

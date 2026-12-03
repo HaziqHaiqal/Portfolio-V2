@@ -17,7 +17,7 @@ export async function updateProfile(
 ): Promise<Profile> {
   const { data, error } = await db
     .from('profile')
-    .update({ ...patch, updated_at: new Date().toISOString() })
+    .update(patch)
     .eq('id', id)
     .select('*')
     .single();
@@ -29,8 +29,7 @@ export async function upsertProfile(
   db: DB,
   row: NullableWritable<Profile>
 ): Promise<Profile> {
-  const { id, ...patch } = row;
-  const payload = { ...patch, updated_at: new Date().toISOString() };
+  const { id, ...payload } = row;
 
   const { data, error } = id
     ? await db.from('profile').update(payload).eq('id', id).select('*').single()

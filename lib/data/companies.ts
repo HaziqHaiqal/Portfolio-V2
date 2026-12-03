@@ -15,8 +15,7 @@ export async function upsertCompany(
   row: NullableWritable<Company> & { id?: string },
   mode: 'create' | 'update' = 'update'
 ): Promise<Company> {
-  const { id, ...patch } = row;
-  const payload = { ...patch, updated_at: new Date().toISOString() };
+  const { id, ...payload } = row;
 
   // Create keeps the ID pending logo uploads use; otherwise update(), since upsert() NOT NULL-checks omitted columns.
   const { data, error } =

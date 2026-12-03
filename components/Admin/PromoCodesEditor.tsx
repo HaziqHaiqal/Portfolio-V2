@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useMemo } from 'react';
 import { m } from 'framer-motion';
 import { toast } from 'sonner';
 import {
@@ -18,7 +18,8 @@ import {
   User,
 } from 'lucide-react';
 
-import { createBrowserSupabase } from '@lib/supabase/browser';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { errorText, unwrap } from '@lib/actionResult';
 import {
   upsertPromoCodeAction,
   setPromoCodeUsesAction,
@@ -57,7 +58,7 @@ import {
   StatTile,
   ToggleRow,
   Toolbar,
-  useConfirm,
+  useAdminList,
 } from '@components/Admin/shared';
 import { getPromoTargets, templatePromoTarget } from '@constants/services';
 import { listContainer } from '@constants/motion';
@@ -142,72 +143,63 @@ function generateCode() {
 }
 
 export default function PromoCodesEditor() {
-  const [codes, setCodes] = useState<PromoCode[]>([]);
   const [templateTargets, setTemplateTargets] = useState<TargetOption[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
   const [now, setNow] = useState(0);
-  const [editing, setEditing] = useState<PromoCode | null>(null);
-  const [showForm, setShowForm] = useState(false);
-  const [query, setQuery] = useState('');
-  const supabase = createBrowserSupabase();
-  const confirmDelete = useConfirm<PromoCode>();
+
+  const loadCodes = async (db: SupabaseClient): Promise<PromoCode[]> => {
+    const [{ data, error }, templates] = await Promise.all([
+      db
+        .from('promo_codes')
+        .select('*')
+        .order('created_at', { ascending: false }),
+      db
+        .from('website_templates')
+        .select('slug, name')
+        .order('sort_order', { ascending: true }),
+    ]);
+    if (error) throw error;
+    setTemplateTargets(
+      ((templates.data ?? []) as { slug: string; name: string }[]).map(
+        (template) => ({
+          id: templatePromoTarget(template.slug),
+          label: `Template: ${template.name}`,
+        })
+      )
+    );
+    setNow(Date.now());
+    return (data ?? []) as PromoCode[];
+  };
+
+  const {
+    items: codes,
+    setItems: setCodes,
+    loading,
+    query,
+    setQuery,
+    editing,
+    formOpen,
+    openCreate,
+    openEdit,
+    closeForm,
+    saving,
+    save,
+    remove,
+    confirmDelete,
+  } = useAdminList({ name: 'promo codes', load: loadCodes });
   const targets = useMemo(
     () => [...TARGETS, ...templateTargets],
     [templateTargets]
   );
-
-  const [reloadKey, setReloadKey] = useState(0);
-  const reloadCodes = () => setReloadKey((key) => key + 1);
-
-  useEffect(() => {
-    let active = true;
-    const load = async () => {
-      try {
-        const [{ data, error }, templates] = await Promise.all([
-          supabase
-            .from('promo_codes')
-            .select('*')
-            .order('created_at', { ascending: false }),
-          supabase
-            .from('website_templates')
-            .select('slug, name')
-            .order('sort_order', { ascending: true }),
-        ]);
-        if (!active) return;
-        if (error) throw error;
-        setCodes((data ?? []) as PromoCode[]);
-        setTemplateTargets(
-          ((templates.data ?? []) as { slug: string; name: string }[]).map(
-            (template) => ({
-              id: templatePromoTarget(template.slug),
-              label: `Template: ${template.name}`,
-            })
-          )
-        );
-        setNow(Date.now());
-      } catch (error) {
-        console.error('Error loading promo codes:', error);
-        toast.error('Failed to load promo codes');
-      } finally {
-        setLoading(false);
-      }
-    };
-    load();
-    return () => {
-      active = false;
-    };
-  }, [supabase, reloadKey]);
 
   const replaceCode = (next: PromoCode) =>
     setCodes((prev) => prev.map((c) => (c.id === next.id ? next : c)));
 
   const setUses = async (promo: PromoCode, uses: number) => {
     try {
-      replaceCode(await setPromoCodeUsesAction(promo.id, uses));
+      replaceCode(unwrap(await setPromoCodeUsesAction(promo.id, uses)));
     } catch (error) {
       console.error('Error updating uses:', error);
-      toast.error('Failed to update the deal count');
+      toast.error(errorText(error, 'Could not update the deal count'));
       throw error;
     }
   };
@@ -239,18 +231,11 @@ export default function PromoCodesEditor() {
     }
   };
 
-  const handleDelete = async (promo: PromoCode) => {
-    try {
-      await deletePromoCodeAction(promo.id);
-      toast.success(`Deleted ${promo.code}`);
-      reloadCodes();
-    } catch (error) {
-      console.error('Error deleting promo code:', error);
-      toast.error(
-        error instanceof Error ? error.message : 'Failed to delete promo code'
-      );
-    }
-  };
+  const handleDelete = (promo: PromoCode) =>
+    remove(() => deletePromoCodeAction(promo.id), {
+      success: `Deleted ${promo.code}`,
+      failure: 'Could not delete promo code',
+    });
 
   const handleSave = async (
     row: Parameters<typeof upsertPromoCodeAction>[0]
@@ -264,25 +249,10 @@ export default function PromoCodesEditor() {
       return;
     }
 
-    setSaving(true);
-    try {
-      await upsertPromoCodeAction({ ...row, id: editing?.id });
-      toast.success(editing ? 'Promo code updated' : 'Promo code created');
-      setShowForm(false);
-      setEditing(null);
-      reloadCodes();
-    } catch (error) {
-      console.error('Error saving promo code:', error);
-      const msg =
-        error instanceof Error ? error.message : 'Failed to save promo code';
-      toast.error(
-        msg.includes('23505') || msg.toLowerCase().includes('duplicate')
-          ? `${code} already exists.`
-          : msg
-      );
-    } finally {
-      setSaving(false);
-    }
+    await save(() => upsertPromoCodeAction({ ...row, id: editing?.id }), {
+      success: editing ? 'Promo code updated' : 'Promo code created',
+      failure: 'Could not save promo code',
+    });
   };
 
   const filteredCodes = useMemo(() => {
@@ -305,21 +275,13 @@ export default function PromoCodesEditor() {
     [codes, now]
   );
 
-  const startCreate = () => {
-    setEditing(null);
-    setShowForm(true);
-  };
-
-  if (showForm) {
+  if (formOpen) {
     return (
       <PromoCodeForm
         promo={editing}
         targets={targets}
         onSave={handleSave}
-        onCancel={() => {
-          setShowForm(false);
-          setEditing(null);
-        }}
+        onCancel={closeForm}
         saving={saving}
       />
     );
@@ -332,7 +294,7 @@ export default function PromoCodesEditor() {
         title="Promo codes"
         description="Discounts and free extras for the services page. Share the code, or its link."
         actions={
-          <Button size="sm" onClick={startCreate}>
+          <Button size="sm" onClick={openCreate}>
             <Plus className="h-4 w-4" />
             New code
           </Button>
@@ -401,7 +363,7 @@ export default function PromoCodesEditor() {
                 Clear search
               </Button>
             ) : (
-              <Button size="sm" onClick={startCreate}>
+              <Button size="sm" onClick={openCreate}>
                 <Plus className="h-4 w-4" />
                 New code
               </Button>
@@ -452,10 +414,7 @@ export default function PromoCodesEditor() {
                 }
                 actions={
                   <EditDeleteActions
-                    onEdit={() => {
-                      setEditing(promo);
-                      setShowForm(true);
-                    }}
+                    onEdit={() => openEdit(promo)}
                     onDelete={() => confirmDelete.ask(promo)}
                     extra={
                       <>

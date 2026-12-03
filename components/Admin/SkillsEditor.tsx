@@ -1,10 +1,9 @@
 'use client';
 
-import { useState, useEffect, useMemo } from 'react';
-import { toast } from 'sonner';
+import { useState, useMemo } from 'react';
+import type { SupabaseClient } from '@supabase/supabase-js';
 import { Plus, Sparkles, Star, Loader2, Save } from 'lucide-react';
 
-import { createBrowserSupabase } from '@lib/supabase/browser';
 import {
   upsertSkillAction,
   deleteSkillAction,
@@ -33,7 +32,7 @@ import {
   TableSkeleton,
   ToggleRow,
   Toolbar,
-  useConfirm,
+  useAdminList,
 } from '@components/Admin/shared';
 import { pluralize } from '@lib/format';
 import { cn } from '@lib/utils';
@@ -66,99 +65,59 @@ const skillCategories = [
   'Other',
 ];
 
+async function loadSkills(db: SupabaseClient): Promise<SkillData[]> {
+  const { data, error } = await db
+    .from('skills')
+    .select('*')
+    .order('is_featured', { ascending: false })
+    .order('name', { ascending: true });
+  if (error) throw error;
+  return data || [];
+}
+
 export default function SkillsEditor() {
-  const [skills, setSkills] = useState<SkillData[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
-  const [editingSkill, setEditingSkill] = useState<SkillData | null>(null);
-  const [showForm, setShowForm] = useState(false);
-  const [query, setQuery] = useState('');
+  const {
+    items: skills,
+    loading,
+    query,
+    setQuery,
+    editing,
+    formOpen,
+    openCreate,
+    openEdit,
+    closeForm,
+    saving,
+    save,
+    remove,
+    update,
+    confirmDelete,
+  } = useAdminList({ name: 'skills', load: loadSkills });
   const [categoryFilter, setCategoryFilter] = useState<string>('all');
-  const supabase = createBrowserSupabase();
-  const confirmDelete = useConfirm<SkillData>();
 
-  const [reloadKey, setReloadKey] = useState(0);
-  const reloadSkills = () => setReloadKey((key) => key + 1);
+  const handleDelete = (skill: SkillData) =>
+    remove(() => deleteSkillAction(skill.id!), {
+      success: `Deleted "${skill.name}"`,
+      failure: 'Could not delete skill',
+    });
 
-  useEffect(() => {
-    let active = true;
-    const load = async () => {
-      const { data, error } = await supabase
-        .from('skills')
-        .select('*')
-        .order('is_featured', { ascending: false })
-        .order('name', { ascending: true });
-      if (!active) return;
-
-      if (error) {
-        console.error('Error loading skills:', error);
-        toast.error('Could not load skills');
-      } else {
-        setSkills(data || []);
-      }
-      setLoading(false);
-    };
-    load();
-    return () => {
-      active = false;
-    };
-  }, [supabase, reloadKey]);
-
-  const closeForm = () => {
-    setShowForm(false);
-    setEditingSkill(null);
+  const handleSave = (skillData: SkillData) => {
+    const { id: _omit, ...rest } = skillData;
+    void _omit;
+    const id = editing?.id;
+    return save(() => upsertSkillAction(id ? { ...rest, id } : rest), {
+      success: id ? 'Skill updated' : 'Skill created',
+      failure: 'Could not save skill',
+    });
   };
 
-  const handleDelete = async (skill: SkillData) => {
-    try {
-      await deleteSkillAction(skill.id!);
-      toast.success(`Deleted "${skill.name}"`);
-      reloadSkills();
-    } catch (error) {
-      console.error('Error:', error);
-      toast.error('Could not delete skill');
-    }
-  };
-
-  const handleSave = async (skillData: SkillData) => {
-    setSaving(true);
-    try {
-      const payload = editingSkill?.id
-        ? { ...skillData, id: editingSkill.id }
-        : (() => {
-            const { id: _omit, ...rest } = skillData;
-            void _omit;
-            return rest;
-          })();
-      await upsertSkillAction(payload);
-      toast.success(editingSkill?.id ? 'Skill updated' : 'Skill created');
-      closeForm();
-      reloadSkills();
-    } catch (error) {
-      console.error('Error:', error);
-      toast.error('Could not save skill');
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const toggleFeatured = async (skill: SkillData) => {
-    setSkills((prev) =>
-      prev.map((s) =>
-        s.id === skill.id ? { ...s, is_featured: !s.is_featured } : s
-      )
+  const toggleFeatured = (skill: SkillData) => {
+    const is_featured = !skill.is_featured;
+    return update(
+      skill,
+      { is_featured },
+      () => upsertSkillAction({ id: skill.id, is_featured }),
+      'Could not update skill'
     );
-    try {
-      await upsertSkillAction({
-        id: skill.id,
-        is_featured: !skill.is_featured,
-      });
-      reloadSkills();
-    } catch (error) {
-      console.error('Error:', error);
-      toast.error('Could not update skill');
-      reloadSkills();
-    }
   };
 
   const filteredSkills = useMemo(() => {
@@ -176,16 +135,6 @@ export default function SkillsEditor() {
 
   const isFiltered = query.trim() !== '' || categoryFilter !== 'all';
 
-  const startCreate = () => {
-    setEditingSkill(null);
-    setShowForm(true);
-  };
-
-  const startEdit = (skill: SkillData) => {
-    setEditingSkill(skill);
-    setShowForm(true);
-  };
-
   return (
     <div className="space-y-6">
       <PageHeader
@@ -193,7 +142,7 @@ export default function SkillsEditor() {
         title="Skills"
         description="The technologies and disciplines you want visitors to see."
         actions={
-          <Button size="sm" onClick={startCreate}>
+          <Button size="sm" onClick={openCreate}>
             <Plus className="h-4 w-4" />
             New skill
           </Button>
@@ -254,7 +203,7 @@ export default function SkillsEditor() {
                 Clear filters
               </Button>
             ) : (
-              <Button size="sm" onClick={startCreate}>
+              <Button size="sm" onClick={openCreate}>
                 <Plus className="h-4 w-4" />
                 New skill
               </Button>
@@ -265,7 +214,7 @@ export default function SkillsEditor() {
         <DataTable
           rows={filteredSkills}
           rowKey={(skill) => skill.id!}
-          onRowClick={startEdit}
+          onRowClick={openEdit}
           columns={[
             {
               key: 'skill',
@@ -330,7 +279,7 @@ export default function SkillsEditor() {
                   onClick={(e) => e.stopPropagation()}
                 >
                   <EditDeleteActions
-                    onEdit={() => startEdit(skill)}
+                    onEdit={() => openEdit(skill)}
                     onDelete={() => confirmDelete.ask(skill)}
                   />
                 </div>
@@ -343,8 +292,8 @@ export default function SkillsEditor() {
       )}
 
       <SkillFormModal
-        open={showForm}
-        skill={editingSkill || initialSkillData}
+        open={formOpen}
+        skill={editing || initialSkillData}
         onSave={handleSave}
         onCancel={closeForm}
         saving={saving}

@@ -1,12 +1,12 @@
 'use client';
 
-import { useState, useEffect, useMemo, useRef } from 'react';
+import { useState, useMemo, useRef } from 'react';
 import { m } from 'framer-motion';
 import { toast } from 'sonner';
 import { isEmpty } from 'lodash';
-import { Building2, Plus, Loader2, Check, ExternalLink } from 'lucide-react';
+import { Building2, Plus, Loader2, Check } from 'lucide-react';
 
-import { createBrowserSupabase } from '@lib/supabase/browser';
+import type { SupabaseClient } from '@supabase/supabase-js';
 import {
   upsertCompanyAction,
   deleteCompanyAction,
@@ -32,120 +32,79 @@ import {
   PageHeader,
   SearchInput,
   Toolbar,
-  useConfirm,
+  useAdminList,
 } from '@components/Admin/shared';
 import { listContainer } from '@constants/motion';
-import { hostnameOf, pluralize } from '@lib/format';
+import { pluralize } from '@lib/format';
+
+async function loadCompanies(db: SupabaseClient): Promise<Company[]> {
+  const { data, error } = await db
+    .from('companies')
+    .select('*')
+    .order('name', { ascending: true });
+  if (error) throw error;
+  return data || [];
+}
 
 export default function CompanyEditor() {
-  const [companies, setCompanies] = useState<Company[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
-  const [editingCompany, setEditingCompany] = useState<Company | null>(null);
-  const [showForm, setShowForm] = useState(false);
-  const [query, setQuery] = useState('');
-  const supabase = createBrowserSupabase();
-  const confirmDelete = useConfirm<Company>();
+  const {
+    items: companies,
+    loading,
+    query,
+    setQuery,
+    editing,
+    formOpen,
+    openCreate,
+    openEdit,
+    closeForm,
+    saving,
+    save,
+    remove,
+    confirmDelete,
+  } = useAdminList({ name: 'companies', load: loadCompanies });
 
-  const [reloadKey, setReloadKey] = useState(0);
-  const reloadCompanies = () => setReloadKey((key) => key + 1);
+  const handleDelete = (company: Company) =>
+    remove(() => deleteCompanyAction(company.id), {
+      success: `Deleted ${company.name}`,
+      failure: 'Could not delete company',
+    });
 
-  useEffect(() => {
-    let active = true;
-    const load = async () => {
-      try {
-        const { data, error } = await supabase
-          .from('companies')
-          .select('*')
-          .order('name', { ascending: true });
-        if (!active) return;
-
-        if (error) throw error;
-        setCompanies(data || []);
-      } catch (error) {
-        console.error('Error loading companies:', error);
-        toast.error('Failed to load companies');
-      } finally {
-        setLoading(false);
-      }
-    };
-    load();
-    return () => {
-      active = false;
-    };
-  }, [supabase, reloadKey]);
-
-  const handleDelete = async (company: Company) => {
-    try {
-      await deleteCompanyAction(company.id);
-      toast.success(`Deleted ${company.name}`);
-      reloadCompanies();
-    } catch (error: unknown) {
-      console.error('Error deleting company:', error);
-      const msg =
-        error instanceof Error ? error.message : 'Failed to delete company';
-      if (msg.includes('23503') || msg.toLowerCase().includes('foreign key')) {
-        toast.error(
-          'Cannot delete — this company is linked to existing roles.'
-        );
-      } else {
-        toast.error(msg);
-      }
+  const handleSave = (companyData: Partial<Company>) => {
+    const name = companyData.name?.trim();
+    if (!name) {
+      toast.error('Company name is required');
+      return;
     }
-  };
 
-  const handleSave = async (companyData: Partial<Company>) => {
-    setSaving(true);
-
-    try {
-      const name = companyData.name?.trim();
-      if (!name) {
-        toast.error('Company name is required');
-        return;
-      }
-
-      const duplicate = companies.find(
-        (c) =>
-          c.name.toLowerCase() === name.toLowerCase() &&
-          c.id !== editingCompany?.id
-      );
-      if (duplicate) {
-        toast.error(`"${name}" already exists.`);
-        return;
-      }
-
-      const id = editingCompany?.id ?? companyData.id;
-      if (!id) {
-        toast.error('Missing company id. Please reload and try again.');
-        return;
-      }
-
-      await upsertCompanyAction(
-        {
-          id,
-          name,
-          logo_url: companyData.logo_url || undefined,
-          website_url: companyData.website_url || undefined,
-        },
-        editingCompany ? 'update' : 'create'
-      );
-      toast.success(editingCompany?.id ? 'Company updated' : 'Company created');
-
-      setShowForm(false);
-      setEditingCompany(null);
-      reloadCompanies();
-    } catch (error: unknown) {
-      console.error('Error saving company:', error);
-      const msg =
-        error instanceof Error ? error.message : 'Failed to save company';
-      if (msg.includes('23505') || msg.toLowerCase().includes('duplicate')) {
-        toast.error(`"${companyData.name?.trim()}" already exists.`);
-      } else {
-        toast.error(msg);
-      }
-    } finally {
-      setSaving(false);
+    const duplicate = companies.find(
+      (c) => c.name.toLowerCase() === name.toLowerCase() && c.id !== editing?.id
+    );
+    if (duplicate) {
+      toast.error(`"${name}" already exists.`);
+      return;
     }
+
+    const id = editing?.id ?? companyData.id;
+    if (!id) {
+      toast.error('Missing company id. Please reload and try again.');
+      return;
+    }
+
+    return save(
+      () =>
+        upsertCompanyAction(
+          {
+            id,
+            name,
+            logo_url: companyData.logo_url || undefined,
+          },
+          editing ? 'update' : 'create'
+        ),
+      {
+        success: editing ? 'Company updated' : 'Company created',
+        failure: 'Could not save company',
+      }
+    );
   };
 
   const filteredCompanies = useMemo(() => {
@@ -155,20 +114,12 @@ export default function CompanyEditor() {
       : companies;
   }, [companies, query]);
 
-  const startCreate = () => {
-    setEditingCompany(null);
-    setShowForm(true);
-  };
-
-  if (showForm) {
+  if (formOpen) {
     return (
       <CompanyForm
-        company={editingCompany}
+        company={editing}
         onSave={handleSave}
-        onCancel={() => {
-          setShowForm(false);
-          setEditingCompany(null);
-        }}
+        onCancel={closeForm}
         saving={saving}
       />
     );
@@ -181,7 +132,7 @@ export default function CompanyEditor() {
         title="Companies"
         description="The employers linked to your work history."
         actions={
-          <Button size="sm" onClick={startCreate}>
+          <Button size="sm" onClick={openCreate}>
             <Plus className="h-4 w-4" />
             New company
           </Button>
@@ -222,7 +173,7 @@ export default function CompanyEditor() {
                 Clear search
               </Button>
             ) : (
-              <Button size="sm" onClick={startCreate}>
+              <Button size="sm" onClick={openCreate}>
                 <Plus className="h-4 w-4" />
                 New company
               </Button>
@@ -255,28 +206,9 @@ export default function CompanyEditor() {
                 </MediaTile>
               }
               title={company.name}
-              subtitle={
-                company.website_url ? (
-                  <a
-                    href={company.website_url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    onClick={(e) => e.stopPropagation()}
-                    className="inline-flex items-center gap-1 text-primary transition-colors hover:text-primary/80"
-                  >
-                    <ExternalLink className="h-3 w-3" />
-                    {hostnameOf(company.website_url)}
-                  </a>
-                ) : (
-                  'No website'
-                )
-              }
               actions={
                 <EditDeleteActions
-                  onEdit={() => {
-                    setEditingCompany(company);
-                    setShowForm(true);
-                  }}
+                  onEdit={() => openEdit(company)}
                   onDelete={() => confirmDelete.ask(company)}
                 />
               }
@@ -292,7 +224,7 @@ export default function CompanyEditor() {
         title="Delete company?"
         description={
           confirmDelete.target
-            ? `The logo for "${confirmDelete.target.name}" will be removed. Roles already linked to it are kept.`
+            ? `"${confirmDelete.target.name}" will be removed. If any roles in Experience use it, remove those roles first.`
             : undefined
         }
         confirmLabel="Delete"
@@ -314,7 +246,6 @@ function CompanyForm({ company, onSave, onCancel, saving }: CompanyFormProps) {
   const [formData, setFormData] = useState({
     name: company?.name || '',
     logo_url: company?.logo_url || '',
-    website_url: company?.website_url || '',
   });
   const [committingUpload, setCommittingUpload] = useState(false);
   const uploadRef = useRef<UniversalUploadHandle>(null);
@@ -386,21 +317,6 @@ function CompanyForm({ company, onSave, onCancel, saving }: CompanyFormProps) {
               placeholder="Acme Corporation"
               required
               autoFocus
-            />
-          </Field>
-
-          <Field label="Website" htmlFor="website_url">
-            <Input
-              id="website_url"
-              type="url"
-              value={formData.website_url}
-              onChange={(e) =>
-                setFormData((prev) => ({
-                  ...prev,
-                  website_url: e.target.value,
-                }))
-              }
-              placeholder="https://example.com"
             />
           </Field>
         </FormSection>

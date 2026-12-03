@@ -17,12 +17,14 @@ import UniversalImage from '@components/Media/UniversalImage';
 import {
   uploadFile,
   deleteFile,
-  getFiles,
+  getProjectImages,
   UPLOAD_CONFIGS,
   validateFile,
+  type UploadConfig,
   type UploadResult,
   type DeleteResult,
   type UploadedFile,
+  type UploadType,
 } from '@lib/fileManager';
 import ImageCropModal from '@components/Modal/ImageCropModal';
 
@@ -36,7 +38,7 @@ export interface UniversalUploadHandle {
 }
 
 interface UniversalUploadProps {
-  uploadType: keyof typeof UPLOAD_CONFIGS;
+  uploadType: UploadType;
   entityId: string;
 
   value?: string;
@@ -88,8 +90,8 @@ const UniversalUpload = forwardRef<UniversalUploadHandle, UniversalUploadProps>(
 
     const fileInputRef = useRef<HTMLInputElement>(null);
 
-    const config = UPLOAD_CONFIGS[uploadType];
-    const isCollectionMode = config.fieldName === 'project_collection';
+    const config: UploadConfig = UPLOAD_CONFIGS[uploadType];
+    const isCollectionMode = !config.target;
     const isImageUpload = config.allowedTypes.some((type) =>
       type.startsWith('image/')
     );
@@ -106,7 +108,6 @@ const UniversalUpload = forwardRef<UniversalUploadHandle, UniversalUploadProps>(
         .map((type) => {
           if (type.startsWith('image/'))
             return type.replace('image/', '').toUpperCase();
-          if (type === 'application/pdf') return 'PDF';
           return type;
         })
         .join(', ');
@@ -177,11 +178,7 @@ const UniversalUpload = forwardRef<UniversalUploadHandle, UniversalUploadProps>(
           clearPreview();
 
           if (isCollectionMode && onCollectionUpdate) {
-            const updatedFiles = await getFiles(
-              'project',
-              entityId,
-              'project_collection'
-            );
+            const updatedFiles = await getProjectImages(entityId);
             onCollectionUpdate(updatedFiles);
             return { ok: true, files: updatedFiles };
           } else if (onChange) {
@@ -250,7 +247,11 @@ const UniversalUpload = forwardRef<UniversalUploadHandle, UniversalUploadProps>(
 
       if (confirm('Delete this file?')) {
         try {
-          const result: DeleteResult = await deleteFile(uploadType, entityId);
+          const result: DeleteResult = await deleteFile(
+            uploadType,
+            entityId,
+            value
+          );
 
           if (result.success) {
             onChange?.('');

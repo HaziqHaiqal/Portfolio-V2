@@ -1,11 +1,10 @@
 'use client';
 
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useMemo } from 'react';
 import { m } from 'framer-motion';
-import { toast } from 'sonner';
 import { Plus, Heart, Star, Loader2, Save } from 'lucide-react';
 
-import { createBrowserSupabase } from '@lib/supabase/browser';
+import type { SupabaseClient } from '@supabase/supabase-js';
 import {
   upsertInterestAction,
   deleteInterestAction,
@@ -39,7 +38,7 @@ import {
   SearchInput,
   ToggleRow,
   Toolbar,
-  useConfirm,
+  useAdminList,
 } from '@components/Admin/shared';
 import { listContainer } from '@constants/motion';
 import { pluralize } from '@lib/format';
@@ -87,98 +86,58 @@ const interestCategories = [
 
 const proficiencyLevels = ['Beginner', 'Intermediate', 'Advanced', 'Expert'];
 
+async function loadInterests(db: SupabaseClient): Promise<InterestData[]> {
+  const { data, error } = await db
+    .from('interests')
+    .select('*')
+    .order('sort_order', { ascending: true });
+  if (error) throw error;
+  return data || [];
+}
+
 export default function InterestsEditor() {
-  const [interests, setInterests] = useState<InterestData[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
-  const [editingInterest, setEditingInterest] = useState<InterestData | null>(
-    null
-  );
-  const [showForm, setShowForm] = useState(false);
-  const [query, setQuery] = useState('');
+  const {
+    items: interests,
+    loading,
+    query,
+    setQuery,
+    editing,
+    formOpen,
+    openCreate,
+    openEdit,
+    closeForm,
+    saving,
+    save,
+    remove,
+    update,
+    confirmDelete,
+  } = useAdminList({ name: 'interests', load: loadInterests });
   const [categoryFilter, setCategoryFilter] = useState('all');
-  const supabase = createBrowserSupabase();
-  const confirmDelete = useConfirm<InterestData>();
 
-  const [reloadKey, setReloadKey] = useState(0);
-  const reloadInterests = () => setReloadKey((key) => key + 1);
+  const handleDelete = (interest: InterestData) =>
+    remove(() => deleteInterestAction(interest.id!), {
+      success: `Deleted "${interest.name}"`,
+      failure: 'Could not delete interest',
+    });
 
-  useEffect(() => {
-    let active = true;
-    const load = async () => {
-      const { data, error } = await supabase
-        .from('interests')
-        .select('*')
-        .order('sort_order', { ascending: true });
-      if (!active) return;
-
-      if (error) {
-        console.error('Error loading interests:', error);
-        toast.error('Could not load interests');
-      } else {
-        setInterests(data || []);
-      }
-      setLoading(false);
-    };
-    load();
-    return () => {
-      active = false;
-    };
-  }, [supabase, reloadKey]);
-
-  const handleDelete = async (interest: InterestData) => {
-    try {
-      await deleteInterestAction(interest.id!);
-      toast.success(`Deleted "${interest.name}"`);
-      reloadInterests();
-    } catch (error) {
-      console.error('Error:', error);
-      toast.error('Could not delete interest');
-    }
+  const handleSave = (interestData: InterestData) => {
+    const { id: _omit, ...rest } = interestData;
+    void _omit;
+    const id = editing?.id;
+    return save(() => upsertInterestAction(id ? { ...rest, id } : rest), {
+      success: id ? 'Interest updated' : 'Interest created',
+      failure: 'Could not save interest',
+    });
   };
 
-  const handleSave = async (interestData: InterestData) => {
-    setSaving(true);
-    try {
-      const payload = editingInterest?.id
-        ? { ...interestData, id: editingInterest.id }
-        : (() => {
-            const { id: _omit, ...rest } = interestData;
-            void _omit;
-            return rest;
-          })();
-      await upsertInterestAction(payload);
-      toast.success(
-        editingInterest?.id ? 'Interest updated' : 'Interest created'
-      );
-      setShowForm(false);
-      setEditingInterest(null);
-      reloadInterests();
-    } catch (error) {
-      console.error('Error:', error);
-      toast.error('Could not save interest');
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const toggleFeatured = async (interest: InterestData) => {
-    setInterests((prev) =>
-      prev.map((i) =>
-        i.id === interest.id ? { ...i, is_featured: !i.is_featured } : i
-      )
+  const toggleFeatured = (interest: InterestData) => {
+    const is_featured = !interest.is_featured;
+    return update(
+      interest,
+      { is_featured },
+      () => upsertInterestAction({ id: interest.id, is_featured }),
+      'Could not update interest'
     );
-    try {
-      await upsertInterestAction({
-        id: interest.id,
-        is_featured: !interest.is_featured,
-      });
-      reloadInterests();
-    } catch (error) {
-      console.error('Error:', error);
-      toast.error('Could not update interest');
-      reloadInterests();
-    }
   };
 
   const filteredInterests = useMemo(() => {
@@ -197,20 +156,12 @@ export default function InterestsEditor() {
 
   const isFiltered = query.trim() !== '' || categoryFilter !== 'all';
 
-  const startCreate = () => {
-    setEditingInterest(null);
-    setShowForm(true);
-  };
-
-  if (showForm) {
+  if (formOpen) {
     return (
       <InterestForm
-        interest={editingInterest || initialInterestData}
+        interest={editing || initialInterestData}
         onSave={handleSave}
-        onCancel={() => {
-          setShowForm(false);
-          setEditingInterest(null);
-        }}
+        onCancel={closeForm}
         saving={saving}
       />
     );
@@ -223,7 +174,7 @@ export default function InterestsEditor() {
         title="Interests"
         description="Hobbies and pursuits you want to share alongside your work."
         actions={
-          <Button size="sm" onClick={startCreate}>
+          <Button size="sm" onClick={openCreate}>
             <Plus className="h-4 w-4" />
             New interest
           </Button>
@@ -284,7 +235,7 @@ export default function InterestsEditor() {
                 Clear filters
               </Button>
             ) : (
-              <Button size="sm" onClick={startCreate}>
+              <Button size="sm" onClick={openCreate}>
                 <Plus className="h-4 w-4" />
                 New interest
               </Button>
@@ -319,10 +270,7 @@ export default function InterestsEditor() {
               }
               actions={
                 <EditDeleteActions
-                  onEdit={() => {
-                    setEditingInterest(interest);
-                    setShowForm(true);
-                  }}
+                  onEdit={() => openEdit(interest)}
                   onDelete={() => confirmDelete.ask(interest)}
                   extra={
                     <IconAction

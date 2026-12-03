@@ -16,6 +16,7 @@ import {
 
 import { createBrowserSupabase } from '@lib/supabase/browser';
 import { upsertCompanyAction } from '@app/admin/_actions/companies';
+import { errorText, unwrap } from '@lib/actionResult';
 import { Input } from '@components/ui/input';
 import { Button } from '@components/ui/button';
 import { Company } from '@lib/supabase';
@@ -31,7 +32,7 @@ interface CompanySelectorProps {
   onChange: (company: Company | null) => void;
 }
 
-const emptyForm = { id: '', name: '', logo_url: '', website_url: '' };
+const emptyForm = { id: '', name: '', logo_url: '' };
 
 export default function CompanySelector({
   value,
@@ -103,7 +104,6 @@ export default function CompanySelector({
       id: company.id,
       name: company.name,
       logo_url: company.logo_url || '',
-      website_url: company.website_url || '',
     });
     setIsEditing(true);
     setShowForm(true);
@@ -153,14 +153,15 @@ export default function CompanySelector({
         return;
       }
 
-      const saved = await upsertCompanyAction(
-        {
-          id: formData.id,
-          name: trimmedName,
-          logo_url: logoUrl || undefined,
-          website_url: formData.website_url || undefined,
-        },
-        isEditing ? 'update' : 'create'
+      const saved = unwrap(
+        await upsertCompanyAction(
+          {
+            id: formData.id,
+            name: trimmedName,
+            logo_url: logoUrl || undefined,
+          },
+          isEditing ? 'update' : 'create'
+        )
       );
 
       toast.success(isEditing ? 'Company updated' : 'Company created');
@@ -171,13 +172,7 @@ export default function CompanySelector({
       closeForm();
     } catch (error: unknown) {
       console.error('Error saving company:', error);
-      const msg =
-        error instanceof Error ? error.message : 'Failed to save company';
-      if (msg.includes('23505') || msg.toLowerCase().includes('duplicate')) {
-        toast.error(`"${trimmedName}" already exists.`);
-      } else {
-        toast.error(msg);
-      }
+      toast.error(errorText(error, 'Could not save company'));
     } finally {
       setSaving(false);
     }
@@ -364,21 +359,6 @@ export default function CompanySelector({
               }
               placeholder="Acme Corporation"
               autoFocus
-            />
-          </Field>
-
-          <Field label="Website" htmlFor="selector-website">
-            <Input
-              id="selector-website"
-              type="url"
-              value={formData.website_url}
-              onChange={(e) =>
-                setFormData((prev) => ({
-                  ...prev,
-                  website_url: e.target.value,
-                }))
-              }
-              placeholder="https://example.com"
             />
           </Field>
 

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useMemo, useRef } from 'react';
+import { useState, useMemo, useRef } from 'react';
 import { m } from 'framer-motion';
 import { toast } from 'sonner';
 import {
@@ -11,7 +11,7 @@ import {
   Plus,
 } from 'lucide-react';
 
-import { createBrowserSupabase } from '@lib/supabase/browser';
+import type { SupabaseClient } from '@supabase/supabase-js';
 import {
   upsertTemplateAction,
   deleteTemplateAction,
@@ -51,7 +51,7 @@ import {
   SearchInput,
   ToggleRow,
   Toolbar,
-  useConfirm,
+  useAdminList,
 } from '@components/Admin/shared';
 import {
   realPriceOf,
@@ -74,50 +74,37 @@ function slugify(value: string) {
 
 type TemplateRow = Parameters<typeof upsertTemplateAction>[0];
 
+async function loadTemplates(db: SupabaseClient): Promise<WebsiteTemplate[]> {
+  const { data, error } = await db
+    .from('website_templates')
+    .select('*')
+    .order('sort_order', { ascending: true })
+    .order('created_at', { ascending: true });
+  if (error) throw error;
+  return (data ?? []).map((row) => ({
+    ...row,
+    price: Number(row.price),
+    compare_price:
+      row.compare_price === null ? null : Number(row.compare_price),
+  })) as WebsiteTemplate[];
+}
+
 export default function TemplatesEditor() {
-  const [templates, setTemplates] = useState<WebsiteTemplate[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
-  const [editing, setEditing] = useState<WebsiteTemplate | null>(null);
-  const [showForm, setShowForm] = useState(false);
-  const [query, setQuery] = useState('');
-  const supabase = createBrowserSupabase();
-  const confirmDelete = useConfirm<WebsiteTemplate>();
-
-  const [reloadKey, setReloadKey] = useState(0);
-  const reloadTemplates = () => setReloadKey((key) => key + 1);
-
-  useEffect(() => {
-    let active = true;
-    const load = async () => {
-      try {
-        const { data, error } = await supabase
-          .from('website_templates')
-          .select('*')
-          .order('sort_order', { ascending: true })
-          .order('created_at', { ascending: true });
-        if (!active) return;
-        if (error) throw error;
-        setTemplates(
-          (data ?? []).map((row) => ({
-            ...row,
-            price: Number(row.price),
-            compare_price:
-              row.compare_price === null ? null : Number(row.compare_price),
-          })) as WebsiteTemplate[]
-        );
-      } catch (error) {
-        console.error('Error loading templates:', error);
-        toast.error('Failed to load templates');
-      } finally {
-        setLoading(false);
-      }
-    };
-    load();
-    return () => {
-      active = false;
-    };
-  }, [supabase, reloadKey]);
+  const {
+    items: templates,
+    loading,
+    query,
+    setQuery,
+    editing,
+    formOpen,
+    openCreate,
+    openEdit,
+    closeForm,
+    saving,
+    save,
+    remove,
+    confirmDelete,
+  } = useAdminList({ name: 'templates', load: loadTemplates });
 
   const handleSave = async (row: TemplateRow) => {
     const duplicate = templates.find(
@@ -128,39 +115,17 @@ export default function TemplatesEditor() {
       return;
     }
 
-    setSaving(true);
-    try {
-      await upsertTemplateAction(row, editing ? 'update' : 'create');
-      toast.success(editing ? 'Template updated' : 'Template created');
-      setShowForm(false);
-      setEditing(null);
-      reloadTemplates();
-    } catch (error) {
-      console.error('Error saving template:', error);
-      const msg =
-        error instanceof Error ? error.message : 'Failed to save template';
-      toast.error(
-        msg.includes('23505') || msg.toLowerCase().includes('duplicate')
-          ? `The slug "${row.slug}" is already used.`
-          : msg
-      );
-    } finally {
-      setSaving(false);
-    }
+    await save(() => upsertTemplateAction(row, editing ? 'update' : 'create'), {
+      success: editing ? 'Template updated' : 'Template created',
+      failure: 'Could not save template',
+    });
   };
 
-  const handleDelete = async (template: WebsiteTemplate) => {
-    try {
-      await deleteTemplateAction(template.id);
-      toast.success(`Deleted ${template.name}`);
-      reloadTemplates();
-    } catch (error) {
-      console.error('Error deleting template:', error);
-      toast.error(
-        error instanceof Error ? error.message : 'Failed to delete template'
-      );
-    }
-  };
+  const handleDelete = (template: WebsiteTemplate) =>
+    remove(() => deleteTemplateAction(template.id), {
+      success: `Deleted ${template.name}`,
+      failure: 'Could not delete template',
+    });
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -173,21 +138,13 @@ export default function TemplatesEditor() {
     );
   }, [templates, query]);
 
-  const startCreate = () => {
-    setEditing(null);
-    setShowForm(true);
-  };
-
-  if (showForm) {
+  if (formOpen) {
     return (
       <TemplateForm
         template={editing}
         nextSortOrder={templates.length}
         onSave={handleSave}
-        onCancel={() => {
-          setShowForm(false);
-          setEditing(null);
-        }}
+        onCancel={closeForm}
         saving={saving}
       />
     );
@@ -200,7 +157,7 @@ export default function TemplatesEditor() {
         title="Templates"
         description="Ready-made website designs with fixed prices, shown on the services page."
         actions={
-          <Button size="sm" onClick={startCreate}>
+          <Button size="sm" onClick={openCreate}>
             <Plus className="h-4 w-4" />
             New template
           </Button>
@@ -241,7 +198,7 @@ export default function TemplatesEditor() {
                 Clear search
               </Button>
             ) : (
-              <Button size="sm" onClick={startCreate}>
+              <Button size="sm" onClick={openCreate}>
                 <Plus className="h-4 w-4" />
                 New template
               </Button>
@@ -292,10 +249,7 @@ export default function TemplatesEditor() {
               }
               actions={
                 <EditDeleteActions
-                  onEdit={() => {
-                    setEditing(template);
-                    setShowForm(true);
-                  }}
+                  onEdit={() => openEdit(template)}
                   onDelete={() => confirmDelete.ask(template)}
                   extra={
                     template.demo_url ? (

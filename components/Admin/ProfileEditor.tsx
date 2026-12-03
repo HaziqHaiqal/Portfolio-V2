@@ -1,31 +1,15 @@
 'use client';
 
-import React, {
-  useState,
-  useEffect,
-  useCallback,
-  useMemo,
-  useRef,
-} from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { m } from 'framer-motion';
 import { toast } from 'sonner';
-import {
-  Briefcase,
-  FileText,
-  Globe,
-  Loader2,
-  Mail,
-  MapPin,
-  Plus,
-  Save,
-  User,
-  X,
-} from 'lucide-react';
-import { SiGithub, SiLinkedin, SiWhatsapp, SiX } from 'react-icons/si';
+import { Briefcase, Loader2, Mail, MapPin, Save, User } from 'lucide-react';
+import { SiGithub, SiLinkedin, SiWhatsapp } from 'react-icons/si';
 
 import { createBrowserSupabase } from '@lib/supabase/browser';
 import { upsertProfileAction } from '@app/admin/_actions/profile';
-import type { NullableWritable, Profile } from '@lib/supabase';
+import { errorText, unwrap } from '@lib/actionResult';
+import type { NullableWritable, Profile, ProfileStatus } from '@lib/supabase';
 import UniversalUpload, {
   type UniversalUploadHandle,
 } from '@components/Media/UniversalUpload';
@@ -34,7 +18,6 @@ import { Button } from '@components/ui/button';
 import { Input } from '@components/ui/input';
 import { Textarea } from '@components/ui/textarea';
 import { Badge } from '@components/ui/badge';
-import { Switch } from '@components/ui/switch';
 import {
   Select,
   SelectTrigger,
@@ -48,7 +31,6 @@ import {
   FormSection,
   PageHeader,
   PageSkeleton,
-  ToggleRow,
 } from '@components/Admin/shared';
 import { rise } from '@constants/motion';
 import { cn } from '@lib/utils';
@@ -56,95 +38,76 @@ import { cn } from '@lib/utils';
 interface ProfileData {
   id?: string;
   full_name: string;
+  display_name: string;
   title: string;
   email: string;
   phone: string;
   location: string;
   bio: string;
-  about: string;
-  website_url: string;
   github_url: string;
   linkedin_url: string;
   whatsapp_url: string;
-  twitter_url: string;
   profile_image_url: string;
-  resume_url: string;
-  date_of_birth: string;
-  years_of_experience: number;
-  availability_status: string;
-  hourly_rate: string;
-  preferred_contact: string;
-  languages: string[];
-  timezone: string;
-  is_freelance_available: boolean;
-  created_at?: string;
-  updated_at?: string;
+  years_coding: number;
+  status: ProfileStatus;
+  response_time: string;
 }
 
 const initialProfileData: ProfileData = {
   full_name: '',
+  display_name: '',
   title: '',
   email: '',
   phone: '',
   location: '',
   bio: '',
-  about: '',
-  website_url: '',
   github_url: '',
   linkedin_url: '',
   whatsapp_url: '',
-  twitter_url: '',
   profile_image_url: '',
-  resume_url: '',
-  date_of_birth: '',
-  years_of_experience: 0,
-  availability_status: 'Available',
-  hourly_rate: '',
-  preferred_contact: 'email',
-  languages: [],
-  timezone: '',
-  is_freelance_available: false,
+  years_coding: 0,
+  status: 'available',
+  response_time: '',
 };
 
-// Only send columns that exist: PostgREST rejects the whole update on an unknown key.
-function toProfilePatch(data: ProfileData): NullableWritable<Profile> {
+function toProfileData(row: Profile): ProfileData {
   return {
-    id: data.id,
-    full_name: data.full_name,
-    title: data.title,
-    email: data.email,
-    phone: data.phone,
-    location: data.location,
-    bio: data.bio,
-    website_url: data.website_url,
-    github_url: data.github_url,
-    linkedin_url: data.linkedin_url,
-    whatsapp_url: data.whatsapp_url,
-    profile_image_url: data.profile_image_url,
-    resume_url: data.resume_url,
+    id: row.id,
+    full_name: row.full_name || '',
+    display_name: row.display_name || '',
+    title: row.title || '',
+    email: row.email || '',
+    phone: row.phone || '',
+    location: row.location || '',
+    bio: row.bio || '',
+    github_url: row.github_url || '',
+    linkedin_url: row.linkedin_url || '',
+    whatsapp_url: row.whatsapp_url || '',
+    profile_image_url: row.profile_image_url || '',
+    years_coding: row.years_coding ?? 0,
+    status: row.status ?? 'available',
+    response_time: row.response_time || '',
   };
 }
 
-const availabilityStyles: Record<string, string> = {
-  Available: 'border-success/40 bg-success/10 text-success',
-  Busy: 'border-warning/40 bg-warning/10 text-warning',
-  Unavailable: 'border-border bg-muted text-muted-foreground',
-};
+function toProfilePatch(data: ProfileData): NullableWritable<Profile> {
+  return { ...data, years_coding: data.years_coding || null };
+}
 
-const socialFields = [
-  {
-    field: 'website_url',
-    label: 'Website',
-    icon: Globe,
-    placeholder: 'https://yoursite.com',
+const availability: Record<ProfileStatus, { label: string; style: string }> = {
+  available: {
+    label: 'Available',
+    style: 'border-success/40 bg-success/10 text-success',
   },
-  {
-    field: 'twitter_url',
-    label: 'X / Twitter',
-    icon: SiX,
-    placeholder: 'https://x.com/username',
+  busy: {
+    label: 'Busy',
+    style: 'border-warning/40 bg-warning/10 text-warning',
   },
-] as const;
+  unavailable: {
+    label: 'Unavailable',
+    style: 'border-border bg-muted text-muted-foreground',
+  },
+};
 
 const prefixedFields = [
   {
@@ -213,9 +176,7 @@ export default function ProfileEditor() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [committingUpload, setCommittingUpload] = useState(false);
-  const [languageInput, setLanguageInput] = useState('');
   const profileImageUploadRef = useRef<UniversalUploadHandle>(null);
-  const resumeUploadRef = useRef<UniversalUploadHandle>(null);
 
   const [savedSnapshot, setSavedSnapshot] = useState<string>(
     JSON.stringify(initialProfileData)
@@ -240,32 +201,7 @@ export default function ProfileEditor() {
         }
 
         if (data) {
-          const normalized: ProfileData = {
-            ...initialProfileData,
-            ...data,
-            full_name: data.full_name || '',
-            title: data.title || '',
-            email: data.email || '',
-            phone: data.phone || '',
-            location: data.location || '',
-            bio: data.bio || '',
-            about: data.about || '',
-            website_url: data.website_url || '',
-            github_url: data.github_url || '',
-            linkedin_url: data.linkedin_url || '',
-            whatsapp_url: data.whatsapp_url || '',
-            twitter_url: data.twitter_url || '',
-            profile_image_url: data.profile_image_url || '',
-            resume_url: data.resume_url || '',
-            date_of_birth: data.date_of_birth || '',
-            hourly_rate: data.hourly_rate || '',
-            preferred_contact: data.preferred_contact || 'email',
-            timezone: data.timezone || '',
-            availability_status: data.availability_status || 'Available',
-            languages: data.languages || [],
-            years_of_experience: data.years_of_experience || 0,
-            is_freelance_available: data.is_freelance_available || false,
-          };
+          const normalized = toProfileData(data as Profile);
           setProfileData(normalized);
           setSavedSnapshot(JSON.stringify(normalized));
         }
@@ -287,38 +223,26 @@ export default function ProfileEditor() {
   const handleSave = async () => {
     let next = { ...profileData };
 
-    const pendingUploads = [
-      {
-        ref: profileImageUploadRef,
-        field: 'profile_image_url' as const,
-        label: 'Profile image',
-      },
-      { ref: resumeUploadRef, field: 'resume_url' as const, label: 'Resume' },
-    ];
-
     try {
-      if (pendingUploads.some(({ ref }) => ref.current?.hasPending())) {
+      if (profileImageUploadRef.current?.hasPending()) {
         setCommittingUpload(true);
-        for (const { ref, field, label } of pendingUploads) {
-          if (!ref.current?.hasPending()) continue;
-          const result = await ref.current.commitPending();
-          if (!result.ok) {
-            toast.error(`${label} upload failed: ${result.error}`);
-            return;
-          }
-          if (result.url) next = { ...next, [field]: result.url };
+        const result = await profileImageUploadRef.current.commitPending();
+        if (!result.ok) {
+          toast.error(`Profile image upload failed: ${result.error}`);
+          return;
         }
+        if (result.url) next = { ...next, profile_image_url: result.url };
       }
 
       setSaving(true);
-      const data = await upsertProfileAction(toProfilePatch(next));
-      const merged = { ...next, ...data };
-      setProfileData(merged);
-      setSavedSnapshot(JSON.stringify(merged));
+      const data = unwrap(await upsertProfileAction(toProfilePatch(next)));
+      const saved = toProfileData(data);
+      setProfileData(saved);
+      setSavedSnapshot(JSON.stringify(saved));
       toast.success('Profile saved');
     } catch (error) {
       console.error('Error saving profile:', error);
-      toast.error('Could not save profile');
+      toast.error(errorText(error, 'Could not save profile'));
     } finally {
       setCommittingUpload(false);
       setSaving(false);
@@ -327,22 +251,6 @@ export default function ProfileEditor() {
 
   const set = <K extends keyof ProfileData>(field: K, value: ProfileData[K]) =>
     setProfileData((prev) => ({ ...prev, [field]: value }));
-
-  const handleAddLanguage = () => {
-    const value = languageInput.trim();
-    if (!value || profileData.languages.includes(value)) return;
-    setProfileData((prev) => ({
-      ...prev,
-      languages: [...prev.languages, value],
-    }));
-    setLanguageInput('');
-  };
-
-  const handleRemoveLanguage = (language: string) =>
-    setProfileData((prev) => ({
-      ...prev,
-      languages: prev.languages.filter((l) => l !== language),
-    }));
 
   const busy = saving || committingUpload;
 
@@ -409,11 +317,10 @@ export default function ProfileEditor() {
                 variant="outline"
                 className={cn(
                   'mt-3 font-normal',
-                  availabilityStyles[profileData.availability_status] ??
-                    availabilityStyles.Unavailable
+                  availability[profileData.status].style
                 )}
               >
-                {profileData.availability_status}
+                {availability[profileData.status].label}
               </Badge>
             </div>
 
@@ -437,8 +344,8 @@ export default function ProfileEditor() {
               <div className="flex items-center gap-2.5 px-5 py-3">
                 <Briefcase className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
                 <dd className="truncate text-foreground">
-                  {profileData.years_of_experience ? (
-                    `${profileData.years_of_experience} years experience`
+                  {profileData.years_coding ? (
+                    `${profileData.years_coding} years experience`
                   ) : (
                     <span className="text-muted-foreground">
                       Experience not set
@@ -446,12 +353,6 @@ export default function ProfileEditor() {
                   )}
                 </dd>
               </div>
-              {profileData.is_freelance_available && (
-                <div className="flex items-center gap-2.5 px-5 py-3">
-                  <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-copper" />
-                  <dd className="truncate text-copper">Open to freelance</dd>
-                </div>
-              )}
             </dl>
           </div>
         </aside>
@@ -468,6 +369,14 @@ export default function ProfileEditor() {
                   value={profileData.full_name}
                   onChange={(e) => set('full_name', e.target.value)}
                   placeholder="Ada Lovelace"
+                />
+              </Field>
+              <Field label="Display name" htmlFor="display_name">
+                <Input
+                  id="display_name"
+                  value={profileData.display_name}
+                  onChange={(e) => set('display_name', e.target.value)}
+                  placeholder="Ada"
                 />
               </Field>
               <Field label="Professional title" htmlFor="title">
@@ -503,14 +412,14 @@ export default function ProfileEditor() {
                   placeholder="Kuala Lumpur, Malaysia"
                 />
               </Field>
-              <Field label="Years of experience" htmlFor="years_of_experience">
+              <Field label="Years of experience" htmlFor="years_coding">
                 <Input
-                  id="years_of_experience"
+                  id="years_coding"
                   type="number"
                   min={0}
-                  value={profileData.years_of_experience}
+                  value={profileData.years_coding}
                   onChange={(e) =>
-                    set('years_of_experience', parseInt(e.target.value) || 0)
+                    set('years_coding', parseInt(e.target.value) || 0)
                   }
                 />
               </Field>
@@ -519,7 +428,7 @@ export default function ProfileEditor() {
 
           <FormSection
             title="Narrative"
-            description="The short line under your name, and the longer story below it."
+            description="A short introduction about you."
           >
             <Field
               label="Bio"
@@ -534,15 +443,6 @@ export default function ProfileEditor() {
                 className="min-h-[90px] resize-y"
               />
             </Field>
-            <Field label="About" htmlFor="about">
-              <Textarea
-                id="about"
-                value={profileData.about}
-                onChange={(e) => set('about', e.target.value)}
-                placeholder="Background, focus areas, and what you're working toward."
-                className="min-h-[150px] resize-y"
-              />
-            </Field>
           </FormSection>
 
           <FormSection
@@ -550,20 +450,6 @@ export default function ProfileEditor() {
             description="Where people can find your work."
           >
             <FormGrid>
-              {socialFields.map(({ field, label, icon: Icon, placeholder }) => (
-                <Field key={field} label={label} htmlFor={field}>
-                  <div className="relative">
-                    <Icon className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
-                    <Input
-                      id={field}
-                      value={profileData[field]}
-                      onChange={(e) => set(field, e.target.value)}
-                      placeholder={placeholder}
-                      className="pl-9"
-                    />
-                  </div>
-                </Field>
-              ))}
               {prefixedFields.map(({ field, label, icon, prefix }) => (
                 <Field key={field} label={label} htmlFor={field}>
                   <FixedPrefixInput
@@ -578,155 +464,48 @@ export default function ProfileEditor() {
             </FormGrid>
           </FormSection>
 
-          <FormSection title="Work preferences">
+          <FormSection title="Availability">
             <FormGrid>
-              <Field label="Availability" htmlFor="availability_status">
+              <Field label="Availability" htmlFor="status">
                 <Select
-                  value={profileData.availability_status}
-                  onValueChange={(v) => set('availability_status', v)}
+                  value={profileData.status}
+                  onValueChange={(v) => set('status', v as ProfileStatus)}
                 >
-                  <SelectTrigger id="availability_status">
+                  <SelectTrigger id="status">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="Available">Available</SelectItem>
-                    <SelectItem value="Busy">Busy</SelectItem>
-                    <SelectItem value="Unavailable">Unavailable</SelectItem>
+                    {Object.entries(availability).map(([value, { label }]) => (
+                      <SelectItem key={value} value={value}>
+                        {label}
+                      </SelectItem>
+                    ))}
                   </SelectContent>
                 </Select>
               </Field>
-              <Field label="Preferred contact" htmlFor="preferred_contact">
-                <Select
-                  value={profileData.preferred_contact}
-                  onValueChange={(v) => set('preferred_contact', v)}
-                >
-                  <SelectTrigger id="preferred_contact">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="email">Email</SelectItem>
-                    <SelectItem value="phone">Phone</SelectItem>
-                    <SelectItem value="linkedin">LinkedIn</SelectItem>
-                  </SelectContent>
-                </Select>
-              </Field>
-              <Field label="Hourly rate" htmlFor="hourly_rate">
+              <Field label="Response time" htmlFor="response_time">
                 <Input
-                  id="hourly_rate"
-                  value={profileData.hourly_rate}
-                  onChange={(e) => set('hourly_rate', e.target.value)}
-                  placeholder="$50/hour"
-                />
-              </Field>
-              <Field label="Timezone" htmlFor="timezone">
-                <Input
-                  id="timezone"
-                  value={profileData.timezone}
-                  onChange={(e) => set('timezone', e.target.value)}
-                  placeholder="UTC+8 (MYT)"
+                  id="response_time"
+                  value={profileData.response_time}
+                  onChange={(e) => set('response_time', e.target.value)}
+                  placeholder="Within a day"
                 />
               </Field>
             </FormGrid>
-
-            <ToggleRow
-              label="Available for freelance"
-              description="Shows an open-to-work marker on your portfolio."
-              control={
-                <Switch
-                  checked={profileData.is_freelance_available}
-                  onCheckedChange={(checked) =>
-                    set('is_freelance_available', checked)
-                  }
-                />
-              }
-            />
           </FormSection>
 
-          <FormSection title="Languages" description="Press Enter to add.">
-            <div className="flex gap-2">
-              <Input
-                value={languageInput}
-                onChange={(e) => setLanguageInput(e.target.value)}
-                placeholder="English, Malay, Japanese..."
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
-                    e.preventDefault();
-                    handleAddLanguage();
-                  }
-                }}
+          <FormSection title="Photo" description="Your profile picture.">
+            <Field label="Profile image">
+              <UniversalUpload
+                ref={profileImageUploadRef}
+                uploadType="profile_image"
+                entityId={profileData.id ?? ''}
+                value={profileData.profile_image_url}
+                onChange={(url: string) => set('profile_image_url', url)}
+                enableCrop={true}
+                cropAspect={1}
               />
-              <Button
-                type="button"
-                variant="outline"
-                size="icon"
-                onClick={handleAddLanguage}
-                disabled={!languageInput.trim()}
-                aria-label="Add language"
-              >
-                <Plus className="h-4 w-4" />
-              </Button>
-            </div>
-
-            {profileData.languages.length > 0 ? (
-              <div className="flex flex-wrap gap-2">
-                {profileData.languages.map((language, i) => (
-                  <Badge
-                    key={`${language}-${i}`}
-                    variant="secondary"
-                    className="gap-1.5 py-1 pl-2.5 pr-1.5 font-normal"
-                  >
-                    {language}
-                    <button
-                      type="button"
-                      onClick={() => handleRemoveLanguage(language)}
-                      aria-label={`Remove ${language}`}
-                      className="rounded-sm p-0.5 text-muted-foreground transition-colors hover:bg-destructive/15 hover:text-destructive"
-                    >
-                      <X className="h-3 w-3" />
-                    </button>
-                  </Badge>
-                ))}
-              </div>
-            ) : (
-              <p className="text-xs text-muted-foreground">
-                No languages added yet.
-              </p>
-            )}
-          </FormSection>
-
-          <FormSection
-            title="Files"
-            description="Profile photo and downloadable CV."
-          >
-            <FormGrid>
-              <Field label="Profile image">
-                <UniversalUpload
-                  ref={profileImageUploadRef}
-                  uploadType="profile_image"
-                  entityId="profile"
-                  value={profileData.profile_image_url}
-                  onChange={(url: string) => set('profile_image_url', url)}
-                  enableCrop={true}
-                  cropAspect={1}
-                />
-              </Field>
-              <Field label="Résumé / CV">
-                <UniversalUpload
-                  ref={resumeUploadRef}
-                  uploadType="resume"
-                  entityId="profile"
-                  value={profileData.resume_url}
-                  onChange={(url: string) => set('resume_url', url)}
-                  enableCrop={false}
-                />
-              </Field>
-            </FormGrid>
-            {profileData.resume_url && (
-              <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                <FileText className="h-3.5 w-3.5" />A résumé is attached to your
-                profile.
-              </p>
-            )}
+            </Field>
           </FormSection>
         </div>
       </div>

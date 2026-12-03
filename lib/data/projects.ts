@@ -2,8 +2,9 @@ import type {
   NullableWritable,
   Project,
   ProjectImage,
-  Upload,
+  ProjectImageRow,
 } from '@lib/supabase';
+import { removeStorageFiles, storagePath } from '@lib/storage';
 import type { ProjectProps } from 'types/portfolio';
 import type { DB } from './types';
 
@@ -24,24 +25,23 @@ export async function getProjectImages(
   if (projectIds.length === 0) return new Map();
 
   const { data, error } = await db
-    .from('uploads')
-    .select('id, file_url, alt_text, caption, entity_id, sort_order')
-    .eq('entity_type', 'project')
-    .eq('field_name', 'project_collection')
-    .in('entity_id', projectIds)
-    .order('sort_order', { ascending: true });
+    .from('project_images')
+    .select('id, project_id, url, alt, caption')
+    .in('project_id', projectIds)
+    .order('sort_order', { ascending: true })
+    .order('created_at', { ascending: true });
   if (error) throw error;
 
   const byProject = new Map<string, ProjectImage[]>();
-  for (const row of (data ?? []) as Upload[]) {
-    const list = byProject.get(row.entity_id) ?? [];
+  for (const row of (data ?? []) as ProjectImageRow[]) {
+    const list = byProject.get(row.project_id) ?? [];
     list.push({
       id: row.id,
-      url: row.file_url,
-      alt: row.alt_text ?? 'Project image',
-      caption: row.caption,
+      url: row.url,
+      alt: row.alt || 'Project image',
+      caption: row.caption ?? undefined,
     });
-    byProject.set(row.entity_id, list);
+    byProject.set(row.project_id, list);
   }
   return byProject;
 }
@@ -68,8 +68,6 @@ export function toProjectProps(
     longDescription: project.long_description,
     tech: project.primary_tech || 'Web',
     year: String(project.year ?? ''),
-    gradient: `from-${project.gradient_from || 'blue-400'} to-${project.gradient_to || 'blue-600'}`,
-    commits: project.commits_count || '0',
     languages: project.tech_stack ?? [],
     category: project.category,
     projectUrl: project.project_url,
@@ -97,7 +95,6 @@ export async function createProject(
   const payload = {
     ...row,
     sort_order: (last?.sort_order ?? -1) + 1,
-    updated_at: new Date().toISOString(),
   };
   const { data, error } = await db
     .from('projects')
@@ -118,8 +115,7 @@ export async function upsertProject(
   db: DB,
   row: NullableWritable<Project> & { id?: string }
 ): Promise<Project> {
-  const { id, ...patch } = row;
-  const payload = { ...patch, updated_at: new Date().toISOString() };
+  const { id, ...payload } = row;
 
   // update(), not upsert(): upsert() NOT NULL-checks every omitted column.
   const { data, error } = id
@@ -136,6 +132,28 @@ export async function upsertProject(
 }
 
 export async function deleteProject(db: DB, id: string): Promise<void> {
-  const { error } = await db.from('projects').delete().eq('id', id);
+  const { data: project, error } = await db
+    .from('projects')
+    .select('thumbnail_url, project_images(storage_path)')
+    .eq('id', id)
+    .single();
   if (error) throw error;
+
+  const { error: deleteError } = await db
+    .from('projects')
+    .delete()
+    .eq('id', id);
+  if (deleteError) throw deleteError;
+
+  const images = (project.project_images ?? []) as {
+    storage_path: string | null;
+  }[];
+  await removeStorageFiles(
+    db,
+    'project-images',
+    images.map((image) => image.storage_path)
+  );
+  await removeStorageFiles(db, 'project-thumbnails', [
+    storagePath(project.thumbnail_url, 'project-thumbnails'),
+  ]);
 }

@@ -21,11 +21,7 @@ export function jsonLd(data: object) {
   return { __html: JSON.stringify(data).replace(/</g, '\\u003c') };
 }
 
-const org = (name: string, url?: string) => ({
-  '@type': 'Organization',
-  name,
-  ...(url ? { url } : {}),
-});
+const org = (name: string) => ({ '@type': 'Organization', name });
 
 export function personJsonLd({
   profile,
@@ -60,9 +56,7 @@ export function personJsonLd({
       ? {
           worksFor: current
             .filter((job) => job.companies?.name)
-            .map((job) =>
-              org(job.companies!.name, job.companies!.website_url)
-            ),
+            .map((job) => org(job.companies!.name)),
         }
       : {}),
     alumniOf: [

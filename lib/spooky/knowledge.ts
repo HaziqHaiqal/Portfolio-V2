@@ -570,7 +570,7 @@ export function buildTopics(
         'how fast',
         'free to',
       ],
-      answer: `${profile?.status === 'available_for_hire' ? `Yes, ${name}'s open for new projects right now! ` : ''}The quickest way to reach him is WhatsApp${profile?.response_time ? ` (${profile.response_time})` : ''}, just type whatsapp.`,
+      answer: `${profile?.status === 'available' ? `Yes, ${name}'s open for new projects right now! ` : ''}The quickest way to reach him is WhatsApp${profile?.response_time ? ` (${profile.response_time})` : ''}, just type whatsapp.`,
     },
     {
       title: 'Years coding',

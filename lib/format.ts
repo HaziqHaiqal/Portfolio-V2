@@ -88,12 +88,3 @@ export function formatSiteLastDay(iso: string): string {
 export function pluralize(count: number, singular: string, plural?: string) {
   return `${count} ${count === 1 ? singular : (plural ?? `${singular}s`)}`;
 }
-
-export function hostnameOf(url: string): string {
-  try {
-    const normalized = url.startsWith('http') ? url : `https://${url}`;
-    return new URL(normalized).hostname.replace(/^www\./, '');
-  } catch {
-    return url;
-  }
-}

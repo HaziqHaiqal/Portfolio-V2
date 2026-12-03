@@ -1,23 +1,20 @@
 'use client';
 
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useMemo } from 'react';
 import { m } from 'framer-motion';
-import { toast } from 'sonner';
 import { isEmpty } from 'lodash';
+import type { SupabaseClient } from '@supabase/supabase-js';
 import {
-  Award,
   Briefcase,
   Building2,
   Calendar,
   Eye,
   EyeOff,
   Loader2,
-  MapPin,
   Plus,
   Save,
 } from 'lucide-react';
 
-import { createBrowserSupabase } from '@lib/supabase/browser';
 import {
   upsertExperienceAction,
   deleteExperienceAction,
@@ -48,7 +45,7 @@ import {
   TagInput,
   ToggleRow,
   Toolbar,
-  useConfirm,
+  useAdminList,
 } from '@components/Admin/shared';
 import { listContainer, listItem } from '@constants/motion';
 import { pluralize } from '@lib/format';
@@ -61,11 +58,9 @@ interface ExperienceData {
   start_date: string;
   end_date: string;
   is_current: boolean;
-  location: string;
   description: string;
   responsibilities: string[];
   technologies: string[];
-  achievements: string[];
   is_visible: boolean;
   companies?: Company;
 }
@@ -76,11 +71,9 @@ const initialExperienceData: ExperienceData = {
   start_date: '',
   end_date: '',
   is_current: false,
-  location: '',
   description: '',
   responsibilities: [],
   technologies: [],
-  achievements: [],
   is_visible: true,
 };
 
@@ -103,154 +96,95 @@ const formatDateRange = (
   return 'Dates not set';
 };
 
+async function loadExperiences(db: SupabaseClient): Promise<ExperienceData[]> {
+  const { data, error } = await db
+    .from('experience')
+    .select('*, companies(*)')
+    .order('is_current', { ascending: false })
+    .order('start_date', { ascending: false });
+  if (error) throw error;
+
+  return (data || []).map((experience) => ({
+    id: experience.id,
+    company_id: experience.company_id || '',
+    position: experience.position || '',
+    start_date: experience.start_date || '',
+    end_date: experience.end_date || '',
+    description: experience.description || '',
+    responsibilities: Array.isArray(experience.responsibilities)
+      ? experience.responsibilities
+      : [],
+    technologies: Array.isArray(experience.technologies)
+      ? experience.technologies
+      : [],
+    is_current: Boolean(experience.is_current),
+    is_visible: experience.is_visible !== false,
+    companies: experience.companies || undefined,
+  }));
+}
+
+const prepareDbData = (data: ExperienceData, forUpdate = false) => {
+  const clean = (val?: string | null) => (isEmpty(val?.trim()) ? null : val);
+
+  const dbData = {
+    company_id: data.company_id,
+    position: data.position,
+    start_date: data.start_date,
+    end_date: data.is_current ? null : clean(data.end_date),
+    is_current: data.is_current,
+    description: clean(data.description),
+    responsibilities: data.responsibilities,
+    technologies: data.technologies,
+    is_visible: data.is_visible,
+    ...(forUpdate && { updated_at: new Date().toISOString() }),
+  };
+
+  return forUpdate
+    ? dbData
+    : Object.fromEntries(Object.entries(dbData).filter(([, v]) => v !== null));
+};
+
 export default function ExperienceEditor() {
-  const [experiences, setExperiences] = useState<ExperienceData[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
-  const [editingExperience, setEditingExperience] =
-    useState<ExperienceData | null>(null);
-  const [showForm, setShowForm] = useState(false);
-  const [query, setQuery] = useState('');
-  const supabase = createBrowserSupabase();
-  const confirmDelete = useConfirm<ExperienceData>();
+  const {
+    items: experiences,
+    loading,
+    query,
+    setQuery,
+    editing,
+    formOpen,
+    openCreate,
+    openEdit,
+    closeForm,
+    saving,
+    save,
+    remove,
+    update,
+    confirmDelete,
+  } = useAdminList({ name: 'experience', load: loadExperiences });
 
-  const [reloadKey, setReloadKey] = useState(0);
-  const reloadExperiences = () => setReloadKey((key) => key + 1);
+  const handleDelete = (experience: ExperienceData) =>
+    remove(() => deleteExperienceAction(experience.id!), {
+      success: 'Role deleted',
+      failure: 'Could not delete role',
+    });
 
-  useEffect(() => {
-    let active = true;
-    const load = async () => {
-      try {
-        const { data, error } = await supabase
-          .from('experience')
-          .select('*, companies(*)')
-          .order('is_current', { ascending: false })
-          .order('start_date', { ascending: false });
-        if (!active) return;
-
-        if (error) {
-          console.error('Error loading experiences:', error);
-          toast.error('Failed to load experiences');
-          return;
-        }
-
-        setExperiences(
-          (data || []).map((experience) => ({
-            id: experience.id,
-            company_id: experience.company_id || '',
-            position: experience.position || '',
-            start_date: experience.start_date || '',
-            end_date: experience.end_date || '',
-            location: experience.location || '',
-            description: experience.description || '',
-            responsibilities: Array.isArray(experience.responsibilities)
-              ? experience.responsibilities
-              : [],
-            technologies: Array.isArray(experience.technologies)
-              ? experience.technologies
-              : [],
-            achievements: Array.isArray(experience.achievements)
-              ? experience.achievements
-              : [],
-            is_current: Boolean(experience.is_current),
-            is_visible: experience.is_visible !== false,
-            companies: experience.companies || undefined,
-          }))
-        );
-      } catch (error) {
-        console.error('Error:', error);
-        toast.error('An unexpected error occurred while loading experiences');
-      } finally {
-        setLoading(false);
-      }
-    };
-    load();
-    return () => {
-      active = false;
-    };
-  }, [supabase, reloadKey]);
-
-  const handleDelete = async (experience: ExperienceData) => {
-    try {
-      await deleteExperienceAction(experience.id!);
-      toast.success('Role deleted');
-      reloadExperiences();
-    } catch (error) {
-      console.error('Error:', error);
-      toast.error('Failed to delete role');
-    }
+  const handleSave = (experienceData: ExperienceData) => {
+    const id = editing?.id;
+    const dbData = prepareDbData(experienceData, !!id);
+    return save(() => upsertExperienceAction(id ? { ...dbData, id } : dbData), {
+      success: id ? 'Role updated' : 'Role created',
+      failure: 'Could not save role',
+    });
   };
 
-  const prepareDbData = (data: ExperienceData, forUpdate = false) => {
-    const clean = (val?: string | null) => (isEmpty(val?.trim()) ? null : val);
-
-    const dbData = {
-      company_id: data.company_id,
-      position: data.position,
-      start_date: data.start_date,
-      end_date: data.is_current ? null : clean(data.end_date),
-      is_current: data.is_current,
-      location: clean(data.location),
-      description: clean(data.description),
-      responsibilities: data.responsibilities,
-      technologies: data.technologies,
-      achievements: data.achievements,
-      is_visible: data.is_visible,
-      ...(forUpdate && { updated_at: new Date().toISOString() }),
-    };
-
-    return forUpdate
-      ? dbData
-      : Object.fromEntries(
-          Object.entries(dbData).filter(([, v]) => v !== null)
-        );
-  };
-
-  const handleSave = async (experienceData: ExperienceData) => {
-    setSaving(true);
-    try {
-      const isUpdate = !!editingExperience?.id;
-      const dbData = prepareDbData(experienceData, isUpdate);
-      const payload = isUpdate
-        ? { ...dbData, id: editingExperience!.id }
-        : dbData;
-
-      await upsertExperienceAction(payload);
-      toast.success(isUpdate ? 'Role updated' : 'Role created');
-      setShowForm(false);
-      setEditingExperience(null);
-      reloadExperiences();
-    } catch (error) {
-      console.error('Error:', error);
-      toast.error(
-        `Failed to ${editingExperience?.id ? 'update' : 'create'} role`
-      );
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const toggleVisible = async (experience: ExperienceData) => {
-    setExperiences((prev) =>
-      prev.map((item) =>
-        item.id === experience.id
-          ? { ...item, is_visible: !item.is_visible }
-          : item
-      )
+  const toggleVisible = (experience: ExperienceData) => {
+    const is_visible = !experience.is_visible;
+    return update(
+      experience,
+      { is_visible },
+      () => upsertExperienceAction({ id: experience.id, is_visible }),
+      'Could not update role'
     );
-    try {
-      await upsertExperienceAction({
-        id: experience.id,
-        is_visible: !experience.is_visible,
-      });
-      toast.success(
-        experience.is_visible ? 'Role hidden' : 'Role shown on portfolio'
-      );
-    } catch (error) {
-      console.error('Error:', error);
-      toast.error('Could not update role');
-    }
-    reloadExperiences();
   };
 
   const filteredExperiences = useMemo(() => {
@@ -259,15 +193,13 @@ export default function ExperienceEditor() {
     return experiences.filter(
       (experience) =>
         (experience.companies?.name || '').toLowerCase().includes(needle) ||
-        experience.position.toLowerCase().includes(needle) ||
-        experience.location.toLowerCase().includes(needle)
+        experience.position.toLowerCase().includes(needle)
     );
   }, [experiences, query]);
 
   type ExperienceGroup = {
     company: string;
     logo?: string;
-    location?: string;
     roles: ExperienceData[];
     totalYears: number;
   };
@@ -313,9 +245,6 @@ export default function ExperienceEditor() {
             primary?.companies?.logo_url ||
             sortedRoles.find((role) => role.companies?.logo_url)?.companies
               ?.logo_url,
-          location:
-            primary?.location ||
-            sortedRoles.find((role) => role.location)?.location,
           roles: sortedRoles,
           totalYears,
         };
@@ -331,20 +260,12 @@ export default function ExperienceEditor() {
       });
   }, [filteredExperiences]);
 
-  const startCreate = () => {
-    setEditingExperience(null);
-    setShowForm(true);
-  };
-
-  if (showForm) {
+  if (formOpen) {
     return (
       <ExperienceForm
-        experience={editingExperience || initialExperienceData}
+        experience={editing || initialExperienceData}
         onSave={handleSave}
-        onCancel={() => {
-          setShowForm(false);
-          setEditingExperience(null);
-        }}
+        onCancel={closeForm}
         saving={saving}
       />
     );
@@ -357,7 +278,7 @@ export default function ExperienceEditor() {
         title="Experience"
         description="The roles you've held throughout your career."
         actions={
-          <Button size="sm" onClick={startCreate}>
+          <Button size="sm" onClick={openCreate}>
             <Plus className="h-4 w-4" />
             New role
           </Button>
@@ -378,7 +299,7 @@ export default function ExperienceEditor() {
         <SearchInput
           value={query}
           onChange={setQuery}
-          placeholder="Search by company, position or location..."
+          placeholder="Search by company or position..."
           className="sm:max-w-sm"
         />
       </Toolbar>
@@ -391,7 +312,7 @@ export default function ExperienceEditor() {
           title={query.trim() ? 'No matching roles' : 'No experience yet'}
           description={
             query.trim()
-              ? 'Try a different company, position or location.'
+              ? 'Try a different company or position.'
               : 'Add your first role to start building the career timeline.'
           }
           action={
@@ -400,7 +321,7 @@ export default function ExperienceEditor() {
                 Clear search
               </Button>
             ) : (
-              <Button size="sm" onClick={startCreate}>
+              <Button size="sm" onClick={openCreate}>
                 <Plus className="h-4 w-4" />
                 New role
               </Button>
@@ -438,12 +359,6 @@ export default function ExperienceEditor() {
                   <h2 className="admin-display truncate text-base font-semibold text-foreground">
                     {group.company}
                   </h2>
-                  {group.location && (
-                    <p className="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground">
-                      <MapPin className="h-3 w-3" />
-                      {group.location}
-                    </p>
-                  )}
                 </div>
                 <div className="shrink-0 text-right">
                   <p className="admin-display text-sm font-medium tabular-nums text-foreground">
@@ -508,21 +423,12 @@ export default function ExperienceEditor() {
                                 role.is_current
                               )}
                             </span>
-                            {role.location && (
-                              <span className="flex items-center gap-1.5">
-                                <MapPin className="h-3 w-3" />
-                                {role.location}
-                              </span>
-                            )}
                           </p>
                         </div>
 
                         <div className="flex shrink-0 items-center gap-1">
                           <EditDeleteActions
-                            onEdit={() => {
-                              setEditingExperience(role);
-                              setShowForm(true);
-                            }}
+                            onEdit={() => openEdit(role)}
                             onDelete={() => confirmDelete.ask(role)}
                             extra={
                               <IconAction
@@ -585,23 +491,6 @@ export default function ExperienceEditor() {
                           </ul>
                         </div>
                       )}
-
-                      {role.achievements.length > 0 && (
-                        <div className="mt-3">
-                          <p className="admin-eyebrow mb-1.5">Achievements</p>
-                          <ul className="space-y-1">
-                            {role.achievements.map((item, i) => (
-                              <li
-                                key={i}
-                                className="flex gap-2 text-xs leading-relaxed text-muted-foreground"
-                              >
-                                <Award className="mt-0.5 h-3 w-3 shrink-0 text-copper" />
-                                {item}
-                              </li>
-                            ))}
-                          </ul>
-                        </div>
-                      )}
                     </div>
                   </li>
                 ))}
@@ -649,16 +538,12 @@ function ExperienceForm({
     position: experience.position || '',
     start_date: experience.start_date || '',
     end_date: experience.end_date || '',
-    location: experience.location || '',
     description: experience.description || '',
     responsibilities: Array.isArray(experience.responsibilities)
       ? experience.responsibilities
       : [],
     technologies: Array.isArray(experience.technologies)
       ? experience.technologies
-      : [],
-    achievements: Array.isArray(experience.achievements)
-      ? experience.achievements
       : [],
     is_current: Boolean(experience.is_current),
     is_visible: experience.is_visible !== false,
@@ -720,25 +605,15 @@ function ExperienceForm({
             onChange={handleCompanyChange}
           />
 
-          <FormGrid>
-            <Field label="Job title" htmlFor="position" required>
-              <Input
-                id="position"
-                value={formData.position}
-                onChange={(e) => set('position', e.target.value)}
-                placeholder="Senior Full Stack Developer"
-                required
-              />
-            </Field>
-            <Field label="Location" htmlFor="location">
-              <Input
-                id="location"
-                value={formData.location}
-                onChange={(e) => set('location', e.target.value)}
-                placeholder="Kuala Lumpur, Malaysia"
-              />
-            </Field>
-          </FormGrid>
+          <Field label="Job title" htmlFor="position" required>
+            <Input
+              id="position"
+              value={formData.position}
+              onChange={(e) => set('position', e.target.value)}
+              placeholder="Senior Full Stack Developer"
+              required
+            />
+          </Field>
         </FormSection>
 
         <FormSection title="Dates">
@@ -812,19 +687,6 @@ function ExperienceForm({
             value={formData.responsibilities}
             onChange={(next) => set('responsibilities', next)}
             placeholder="Led a team of five engineers..."
-          />
-        </FormSection>
-
-        <FormSection
-          title="Achievements"
-          description="Outcomes worth calling out — numbers land best."
-        >
-          <BulletList
-            value={formData.achievements}
-            onChange={(next) => set('achievements', next)}
-            placeholder="Cut p95 latency by 40%..."
-            icon={Award}
-            accent="copper"
           />
         </FormSection>
 

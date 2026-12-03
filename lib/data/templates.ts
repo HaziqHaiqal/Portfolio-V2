@@ -35,8 +35,7 @@ export async function upsertTemplate(
   row: NullableWritable<WebsiteTemplate> & { id?: string },
   mode: 'create' | 'update' = 'update'
 ): Promise<WebsiteTemplate> {
-  const { id, ...patch } = row;
-  const payload = { ...patch, updated_at: new Date().toISOString() };
+  const { id, ...payload } = row;
 
   // Create keeps the ID pending preview uploads use.
   const { data, error } =

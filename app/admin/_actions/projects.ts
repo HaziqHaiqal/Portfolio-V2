@@ -9,38 +9,43 @@ import {
   PORTFOLIO_TAG,
 } from '@lib/data';
 import type { NullableWritable, Project } from '@lib/supabase';
-import { requireAdminClient } from './auth';
+import { adminAction } from './auth';
+
+function refresh() {
+  revalidateTag(PORTFOLIO_TAG, 'max');
+  revalidatePath('/admin/projects');
+}
 
 export async function createProjectAction(
   row: NullableWritable<Project> & { id?: string }
 ) {
-  const db = await requireAdminClient();
-  const result = await createProject(db, row);
-  revalidateTag(PORTFOLIO_TAG, 'max');
-  revalidatePath('/admin/projects');
-  return result;
+  return adminAction(async (db) => {
+    const result = await createProject(db, row);
+    refresh();
+    return result;
+  });
 }
 
 export async function upsertProjectAction(
   row: NullableWritable<Project> & { id?: string }
 ) {
-  const db = await requireAdminClient();
-  const result = await upsertProject(db, row);
-  revalidateTag(PORTFOLIO_TAG, 'max');
-  revalidatePath('/admin/projects');
-  return result;
+  return adminAction(async (db) => {
+    const result = await upsertProject(db, row);
+    refresh();
+    return result;
+  });
 }
 
 export async function reorderProjectsAction(ids: string[]) {
-  const db = await requireAdminClient();
-  await reorderProjects(db, ids);
-  revalidateTag(PORTFOLIO_TAG, 'max');
-  revalidatePath('/admin/projects');
+  return adminAction(async (db) => {
+    await reorderProjects(db, ids);
+    refresh();
+  });
 }
 
 export async function deleteProjectAction(id: string) {
-  const db = await requireAdminClient();
-  await deleteProject(db, id);
-  revalidateTag(PORTFOLIO_TAG, 'max');
-  revalidatePath('/admin/projects');
+  return adminAction(async (db) => {
+    await deleteProject(db, id);
+    refresh();
+  });
 }

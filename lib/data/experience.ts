@@ -16,8 +16,7 @@ export async function upsertExperience(
   db: DB,
   row: NullableWritable<Experience> & { id?: string }
 ): Promise<Experience> {
-  const { id, ...patch } = row;
-  const payload = { ...patch, updated_at: new Date().toISOString() };
+  const { id, ...payload } = row;
 
   // update(), not upsert(): upsert() NOT NULL-checks every omitted column.
   const { data, error } = id
