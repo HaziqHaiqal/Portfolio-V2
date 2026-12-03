@@ -29,7 +29,7 @@ const SPOOKY_FALLBACK =
   "Oops, I couldn't answer that right now 😅 Type whatsapp to chat with Haziq!";
 const LIST_ITEM = /^\s*(?:[-*•]|(\d+)[.)])\s+(.*)$/;
 
-const GREETING = "Hi, I'm Haziq.";
+const GREETING = "Hi, I'm Spooky.";
 
 const GUTTER = 'px-4 sm:px-6 lg:px-8';
 // Inside the chat a random sad or confused face would read as a reaction.
@@ -435,9 +435,7 @@ const ContactSection = ({ profile }: ContactSectionProps) => {
             animate={{ opacity: greetingDone ? 1 : 0 }}
             transition={{ duration: 0.4 }}
           >
-            Got a question? Ask my bot{' '}
-            <span className={`font-semibold ${t.accent}`}>Spooky</span>, or
-            message me directly.
+            Haziq&apos;s assistant. Ask me anything.
           </m.p>
         </div>
 
