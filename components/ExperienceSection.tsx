@@ -11,8 +11,10 @@ interface ExperienceSectionProps {
   experience: Experience[] | null | undefined;
 }
 
-// How far down the screen the line's tip sits. Whatever is above it is open.
+// How far down the screen the line's tip sits. Whatever is above it is lit.
 const TIP = 0.6;
+// Roles fade in once their dot is this far up the screen, and stay shown.
+const SHOW = 0.9;
 
 // Phones: logo column, then content. From md: the line runs down the centre and companies alternate sides.
 const COLUMNS =
@@ -45,6 +47,7 @@ const ExperienceSection = ({ experience }: ExperienceSectionProps) => {
   const fillRef = useRef<HTMLSpanElement>(null);
   // How many logos and role dots the line has reached, top to bottom.
   const [passed, setPassed] = useState(0);
+  const [seen, setSeen] = useState(0);
 
   useEffect(() => {
     const list = listRef.current;
@@ -71,34 +74,23 @@ const ExperienceSection = ({ experience }: ExperienceSectionProps) => {
       track.style.top = fill.style.top = `${start - box.top}px`;
       fill.style.height = `${Math.min(Math.max(tip - start, 0), end - start)}px`;
       setPassed(markers.filter((marker) => centre(marker) <= tip).length);
+      const near = markers.filter(
+        (marker) => centre(marker) <= window.innerHeight * SHOW
+      ).length;
+      setSeen((count) => Math.max(count, near));
     };
     const schedule = () => {
       if (!frame) frame = requestAnimationFrame(update);
     };
-    // Taller panels take longer, so every company unfolds at a similar speed.
-    const pace = () => {
-      list.querySelectorAll<HTMLElement>('[data-panel]').forEach((panel) => {
-        const height = panel.querySelector('ol')?.offsetHeight ?? 0;
-        panel.style.transitionDuration = `${Math.round(
-          Math.min(1400, 250 + height)
-        )}ms`;
-      });
-    };
-    const onResize = () => {
-      pace();
-      schedule();
-    };
-
-    pace();
     update();
     window.addEventListener('scroll', schedule, { passive: true });
-    window.addEventListener('resize', onResize);
+    window.addEventListener('resize', schedule);
     const observer = new ResizeObserver(schedule);
     observer.observe(list);
     return () => {
       cancelAnimationFrame(frame);
       window.removeEventListener('scroll', schedule);
-      window.removeEventListener('resize', onResize);
+      window.removeEventListener('resize', schedule);
       observer.disconnect();
     };
   }, []);
@@ -238,109 +230,106 @@ const ExperienceSection = ({ experience }: ExperienceSectionProps) => {
                     </p>
                   </div>
 
-                  <div
-                    data-panel
-                    className={`grid transition-[grid-template-rows,opacity] ease-in-out motion-reduce:transition-none ${
-                      open
-                        ? 'grid-rows-[1fr] opacity-100'
-                        : 'grid-rows-[0fr] opacity-0'
-                    }`}
-                  >
-                    <div className="min-h-0 overflow-hidden">
-                      <ol className="space-y-8 pt-6">
-                        {company.roles.map((role, roleIndex) => {
-                          const lit = passed > company.marker + 1 + roleIndex;
-                          const roleHash = generateHash(
-                            role.position +
-                              (role.companies?.name || '') +
-                              role.start_date
-                          );
-                          const points =
-                            role.responsibilities &&
-                            role.responsibilities.length > 0
-                              ? role.responsibilities
-                              : toBulletPoints(role.description);
+                  <ol className="space-y-8 pt-6">
+                    {company.roles.map((role, roleIndex) => {
+                      const marker = company.marker + 1 + roleIndex;
+                      const lit = passed > marker;
+                      const roleHash = generateHash(
+                        role.position +
+                          (role.companies?.name || '') +
+                          role.start_date
+                      );
+                      const points =
+                        role.responsibilities &&
+                        role.responsibilities.length > 0
+                          ? role.responsibilities
+                          : toBulletPoints(role.description);
 
-                          return (
-                            <li key={roleHash} className={`${COLUMNS} gap-y-2`}>
+                      return (
+                        <li
+                          key={roleHash}
+                          className={`${COLUMNS} gap-y-2 transition-[opacity,transform] duration-500 ease-out motion-reduce:transition-none ${
+                            seen > marker
+                              ? 'translate-y-0 opacity-100'
+                              : 'translate-y-4 opacity-0'
+                          }`}
+                        >
+                          <span
+                            data-marker
+                            aria-hidden="true"
+                            className={`col-start-1 row-span-3 row-start-1 mt-1 h-3 w-3 self-start justify-self-center rounded-full transition-colors duration-300 md:col-start-2 ${
+                              lit
+                                ? 'bg-blue-500'
+                                : 'bg-gray-300 dark:bg-gray-600'
+                            }`}
+                          />
+                          <div
+                            className={`col-start-2 row-start-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs ${side} ${
+                              left ? 'md:justify-end' : ''
+                            }`}
+                          >
+                            <span className="rounded bg-blue-100 px-1.5 py-0.5 font-mono text-blue-700 dark:bg-blue-800 dark:text-blue-300">
+                              {roleHash}
+                            </span>
+                            <span className="text-gray-500 dark:text-gray-400">
+                              {monthYear(new Date(role.start_date))} -{' '}
+                              {role.is_current
+                                ? 'Present'
+                                : monthYear(new Date(role.end_date!))}
+                            </span>
+                            {role.is_current && (
                               <span
-                                data-marker
-                                aria-hidden="true"
-                                className={`col-start-1 row-span-3 row-start-1 mt-1 h-3 w-3 self-start justify-self-center rounded-full transition-colors duration-300 md:col-start-2 ${
-                                  lit
-                                    ? 'bg-blue-500'
-                                    : 'bg-gray-300 dark:bg-gray-600'
-                                }`}
+                                className="pulse-dot h-2 w-2 shrink-0 rounded-full bg-green-500"
+                                style={
+                                  {
+                                    '--pulse-peak': '1.3',
+                                  } as React.CSSProperties
+                                }
                               />
-                              <div
-                                className={`col-start-2 row-start-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs ${side} ${
-                                  left ? 'md:justify-end' : ''
-                                }`}
-                              >
-                                <span className="rounded bg-blue-100 px-1.5 py-0.5 font-mono text-blue-700 dark:bg-blue-800 dark:text-blue-300">
-                                  {roleHash}
-                                </span>
-                                <span className="text-gray-500 dark:text-gray-400">
-                                  {monthYear(new Date(role.start_date))} -{' '}
-                                  {role.is_current
-                                    ? 'Present'
-                                    : monthYear(new Date(role.end_date!))}
-                                </span>
-                                {role.is_current && (
-                                  <span
-                                    className="pulse-dot h-2 w-2 shrink-0 rounded-full bg-green-500"
-                                    style={
-                                      {
-                                        '--pulse-peak': '1.3',
-                                      } as React.CSSProperties
-                                    }
-                                  />
-                                )}
-                              </div>
+                            )}
+                          </div>
 
-                              <h4
-                                className={`col-start-2 row-start-2 text-base font-semibold text-gray-900 dark:text-gray-100 ${side} ${align}`}
-                              >
-                                {role.position}
-                              </h4>
+                          <h4
+                            className={`col-start-2 row-start-2 text-base font-semibold text-gray-900 dark:text-gray-100 ${side} ${align}`}
+                          >
+                            {role.position}
+                          </h4>
 
-                              <div
-                                className={`col-start-2 row-start-3 min-w-0 ${side}`}
-                              >
-                                {points.length > 0 && (
-                                  <ul className="mt-1 list-disc space-y-2 pl-5 text-sm leading-relaxed text-gray-600 marker:text-blue-500 dark:text-gray-300">
-                                    {points.map((point, index) => (
-                                      <li key={index}>{point}</li>
-                                    ))}
-                                  </ul>
-                                )}
+                          <div
+                            className={`col-start-2 row-start-3 min-w-0 ${side}`}
+                          >
+                            {points.length > 0 && (
+                              <ul className="mt-1 list-disc space-y-2 pl-5 text-sm leading-relaxed text-gray-600 marker:text-blue-500 dark:text-gray-300">
+                                {points.map((point, index) => (
+                                  <li key={index}>{point}</li>
+                                ))}
+                              </ul>
+                            )}
 
-                                {role.technologies &&
-                                  role.technologies.length > 0 && (
-                                    <ul
-                                      className={`mt-4 flex flex-wrap gap-2 ${
-                                        left ? 'md:justify-end' : ''
-                                      }`}
-                                    >
-                                      {role.technologies.map(
-                                        (tech: string, index: number) => (
-                                          <li
-                                            key={index}
-                                            className="rounded-full border border-gray-300 bg-gray-100 px-2 py-1 text-xs text-gray-700 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-300"
-                                          >
-                                            {tech}
-                                          </li>
-                                        )
-                                      )}
-                                    </ul>
+                            {role.technologies &&
+                              role.technologies.length > 0 && (
+                                <ul
+                                  className={`mt-4 flex flex-wrap gap-2 ${
+                                    left ? 'md:justify-end' : ''
+                                  }`}
+                                >
+                                  {role.technologies.map(
+                                    (tech: string, index: number) => (
+                                      <li
+                                        key={index}
+                                        className="rounded-full border border-gray-300 bg-gray-100 px-2 py-1 text-xs text-gray-700 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-300"
+                                      >
+                                        {tech}
+                                      </li>
+                                    )
                                   )}
-                              </div>
-                            </li>
-                          );
-                        })}
-                      </ol>
-                    </div>
-                  </div>
+                                </ul>
+                              )}
+                          </div>
+                        </li>
+                      );
+                    })}
+                  </ol>
                 </li>
               );
             })}
