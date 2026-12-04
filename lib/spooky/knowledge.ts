@@ -51,6 +51,12 @@ const APP_PRICE = `any system (from ${SYSTEMS_FROM}), ${PHONE_APP_PRICE} for the
 const yearOf = (date?: string) => (date ? date.slice(0, 4) : '');
 const points = (items: string[]) => items.map((item) => `• ${item}`).join('\n');
 const lines = (...parts: string[]) => parts.filter(Boolean).join('\n');
+// "CelcomDigi Berhad" reads like a form; people just say "CelcomDigi".
+const companyOf = (item: { companies?: { name?: string | null } | null }) =>
+  (item.companies?.name ?? 'a company').replace(
+    /,?\s+(?:sdn\.?\s*bhd\.?|berhad|bhd\.?)$/i,
+    ''
+  );
 const listOf = (items: string[]) =>
   items.length > 1
     ? `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`
@@ -229,7 +235,7 @@ export function buildTopics(
   }
   const roles = experience.map(
     (item) =>
-      `${item.position} at ${item.companies?.name ?? 'a company'} (${item.is_current ? `${yearOf(item.start_date)} to now` : yearOf(item.start_date) === yearOf(item.end_date) ? yearOf(item.start_date) : `${yearOf(item.start_date)} to ${yearOf(item.end_date)}`})`
+      `${item.position} at ${companyOf(item)} (${item.is_current ? `${yearOf(item.start_date)} to now` : yearOf(item.start_date) === yearOf(item.end_date) ? yearOf(item.start_date) : `${yearOf(item.start_date)} to ${yearOf(item.end_date)}`})`
   );
 
   const topics: Topic[] = [
@@ -451,7 +457,7 @@ export function buildTopics(
         'hubungi',
         'whatsapp number',
       ],
-      answer: `The quickest way is WhatsApp, just type whatsapp! You can also email ${email}${profile?.phone ? ` or call ${profile.phone}` : ''}.${profile?.location ? ` Haziq's based in ${profile.location}.` : ''}`,
+      answer: `The quickest way is WhatsApp, just type whatsapp! You can also email ${email}${profile?.phone ? ` or call ${profile.phone}` : ''}.`,
     },
     {
       title: 'Full name',
@@ -479,9 +485,7 @@ export function buildTopics(
         'kat mana',
         'lokasi',
       ],
-      answer: profile?.location
-        ? `${name}'s based in ${profile.location}, Malaysia 📍`
-        : `${name}'s based in Malaysia 📍`,
+      answer: `${name}'s in Malaysia 📍 Type whatsapp if you'd like to chat with him!`,
     },
     {
       title: 'Services',
@@ -498,7 +502,6 @@ export function buildTopics(
         'what can haziq do',
         'what can you do',
         'buat apa',
-        'kerja apa',
       ],
       answer: lines(
         `${name} can help you with:`,
@@ -583,7 +586,34 @@ export function buildTopics(
         'berapa tahun',
         'lama coding',
       ],
-      answer: `${profile?.years_coding ? `${name}'s been coding for ${profile.years_coding}+ years` : `${name}'s a developer`}${current ? `, and right now he's a ${current.position} at ${current.companies?.name ?? 'a company'}` : ''}. He takes on freelance projects too!`,
+      answer: [
+        profile?.years_coding
+          ? `${profile.years_coding}+ years and counting!`
+          : '',
+        current
+          ? `${name}'s a ${current.position} at ${companyOf(current)}, and he does freelance projects on the side too.`
+          : `${name} does freelance projects too.`,
+      ]
+        .filter(Boolean)
+        .join(' '),
+    },
+    {
+      title: 'Current job',
+      phrases: [
+        'kerja apa',
+        'kerja mana',
+        'kerja kat mana',
+        'kerja dekat mana',
+        'kerja sekarang',
+        'current job',
+        'day job',
+        'his job',
+        'where does haziq work',
+        'where does he work',
+      ],
+      answer: current
+        ? `By day ${name}'s a ${current.position} at ${companyOf(current)}, and on the side he builds websites, systems and apps for businesses.`
+        : `${name} builds websites, systems and apps for businesses.`,
     },
     {
       title: 'Timeline',
@@ -618,14 +648,11 @@ export function buildTopics(
         'introduce',
       ],
       answer: [
-        `${name} is a developer${profile?.location ? ` based in ${profile.location}` : ''} 👋`,
-        profile?.years_coding
-          ? `He's been coding for ${profile.years_coding}+ years.`
-          : '',
+        `${name}'s my human! He's a web developer${profile?.years_coding ? ` who's been coding for ${profile.years_coding}+ years` : ''} 👋`,
         current
-          ? `Right now he's a ${current.position} at ${current.companies?.name ?? 'a company'}, and he takes on freelance projects too.`
-          : 'He takes on freelance projects too.',
-        'Ask me about his services or prices!',
+          ? `By day he's a ${current.position} at ${companyOf(current)}, and on the side he builds websites, systems and apps for businesses.`
+          : 'He builds websites, systems and apps for businesses.',
+        'Want to know what he could build for you?',
       ]
         .filter(Boolean)
         .join(' '),
@@ -659,7 +686,7 @@ export function buildTopics(
       ],
       answer: skills.length
         ? lines(
-            `${name}'s tech stack:`,
+            `Here's what ${name} builds with:`,
             points(
               [...stack]
                 .sort((a, b) => b[1].length - a[1].length)
