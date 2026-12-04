@@ -2,14 +2,26 @@
 
 import { useLayoutEffect, useRef, useState } from 'react';
 import { m } from 'framer-motion';
-import { X } from 'lucide-react';
 import SpookyBot, { type SpookyMood } from '@components/Common/SpookyBot';
+import {
+  ACCENT,
+  GameHud,
+  GameIntro,
+  GameResult,
+  INTRO_MS,
+  clamp,
+  lerp,
+  rand,
+  scoreRound,
+  wiggle,
+  type GameProps,
+  type Result,
+} from './shared';
 
 const ROUND = 25_000;
 const BEST_KEY = 'spooky-peekaboo-best';
 const GIGGLES = ['hehe', 'haha!', 'hihi'];
 const PEEK_MOODS: SpookyMood[] = ['happy', 'wink', 'whistling', 'surprised'];
-const ACCENT = 'text-emerald-600 dark:text-emerald-400';
 
 type Side = 'bottom' | 'left' | 'right' | 'top';
 
@@ -23,12 +35,6 @@ interface Spot {
   turn: number;
 }
 
-interface Result {
-  score: number;
-  best: number;
-  isNew: boolean;
-}
-
 interface Giggle {
   id: number;
   text: string;
@@ -36,40 +42,11 @@ interface Giggle {
   y: number;
 }
 
-const rand = (min: number, max: number) => min + Math.random() * (max - min);
-const clamp = (value: number, min: number, max: number) =>
-  Math.min(max, Math.max(min, value));
-const lerp = (from: number, to: number, amount: number) =>
-  from + (to - from) * amount;
-
-const readBest = () => {
-  try {
-    return Number(localStorage.getItem(BEST_KEY)) || 0;
-  } catch {
-    return 0;
-  }
-};
-
-const saveBest = (score: number) => {
-  try {
-    localStorage.setItem(BEST_KEY, String(score));
-  } catch {
-    return;
-  }
-};
-
-export default function SpookyPeekaboo({
-  className = '',
-  onExit,
-}: {
-  className?: string;
-  onExit: () => void;
-}) {
+export default function Peekaboo({ onAgain, onMenu, onExit }: GameProps) {
   const boxRef = useRef<HTMLDivElement>(null);
   const botRef = useRef<HTMLButtonElement>(null);
   const wiggleRef = useRef<HTMLSpanElement>(null);
   const tickleRef = useRef<() => void>(() => {});
-  const [round, setRound] = useState(0);
   const [phase, setPhase] = useState<'intro' | 'playing' | 'over'>('intro');
   const [score, setScore] = useState(0);
   const [secondsLeft, setSecondsLeft] = useState(ROUND / 1000);
@@ -109,6 +86,11 @@ export default function SpookyPeekaboo({
       bot.style.width = `${S}px`;
       bot.style.height = `${S}px`;
     };
+    // 0 at the start of the round, 1 as the clock runs out, rising fastest at the end.
+    const rush = () => {
+      if (!playing) return 0;
+      return clamp(1 - (ends - performance.now()) / ROUND, 0, 1) ** 2;
+    };
     // About 70% of him comes out, so his face is always in view.
     const spotAt = (side: Side, along: number): Spot => {
       const out = S * 0.72;
@@ -119,11 +101,6 @@ export default function SpookyPeekaboo({
       if (side === 'top')
         return { side, along, turn: 180, x: W * along - S / 2, y: out - S };
       return { side, along, turn: 0, x: W * along - S / 2, y: H - out };
-    };
-    // 0 at the start of the round, 1 as the clock runs out, rising fastest at the end.
-    const rush = () => {
-      if (!playing) return 0;
-      return clamp(1 - (ends - performance.now()) / ROUND, 0, 1) ** 2;
     };
     const place = (target: Spot, hidden: boolean, glide: boolean) => {
       const angle = (target.turn * Math.PI) / 180;
@@ -173,14 +150,8 @@ export default function SpookyPeekaboo({
     const finish = () => {
       playing = false;
       stopTimers();
-      const best = readBest();
-      if (tickles > best) saveBest(tickles);
       setSecondsLeft(0);
-      setResult({
-        score: tickles,
-        best: Math.max(best, tickles),
-        isNew: tickles > best,
-      });
+      setResult(scoreRound(BEST_KEY, tickles));
       setPhase('over');
       restMood = tickles ? 'excited' : 'whistling';
       popOut(spotAt('bottom', 0.5), restMood);
@@ -197,18 +168,7 @@ export default function SpookyPeekaboo({
         y: clamp(spot.y + S / 2 - Math.cos(angle) * S * 0.62, 36, H - 16),
       });
       setMood('laughing');
-      if (still) return;
-      wiggleRef.current?.animate(
-        [
-          { transform: 'rotate(0)' },
-          { transform: 'rotate(-12deg) scale(1.06)' },
-          { transform: 'rotate(10deg)' },
-          { transform: 'rotate(-8deg)' },
-          { transform: 'rotate(5deg)' },
-          { transform: 'rotate(0)' },
-        ],
-        { duration: 600, easing: 'ease-in-out' }
-      );
+      wiggle(wiggleRef.current);
     };
 
     tickleRef.current = () => {
@@ -248,7 +208,7 @@ export default function SpookyPeekaboo({
 
     measure();
     popOut(spotAt('bottom', 0.72));
-    later(1600, () => {
+    later(INTRO_MS, () => {
       playing = true;
       ends = performance.now() + ROUND;
       setPhase('playing');
@@ -264,42 +224,23 @@ export default function SpookyPeekaboo({
       resize.disconnect();
       tickleRef.current = () => {};
     };
-  }, [round]);
-
-  const playAgain = () => {
-    setResult(null);
-    setScore(0);
-    setSecondsLeft(ROUND / 1000);
-    setMood('wink');
-    setPhase('intro');
-    setRound((count) => count + 1);
-  };
+  }, []);
 
   return (
-    <div
-      ref={boxRef}
-      className={`relative select-none overflow-hidden font-mono text-sm ${className}`}
-    >
-      <div className="pointer-events-none absolute inset-x-3 top-2.5 z-20 flex items-center justify-between gap-3 text-gray-500 dark:text-gray-400 sm:inset-x-4 sm:top-3">
-        <span>
-          tickles <span className={ACCENT}>{score}</span>
-        </span>
-        <span className="flex items-center gap-3">
+    <div ref={boxRef} className="absolute inset-0">
+      <GameHud
+        left={
+          <>
+            tickles <span className={ACCENT}>{score}</span>
+          </>
+        }
+        right={
           <span className={ACCENT}>
             0:{String(secondsLeft).padStart(2, '0')}
           </span>
-          {phase !== 'over' && (
-            <button
-              type="button"
-              onClick={onExit}
-              className="pointer-events-auto inline-flex items-center gap-1 rounded-md border border-gray-200 bg-white px-2 py-1 font-sans text-xs text-gray-500 transition-colors hover:bg-gray-100 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-400 dark:hover:bg-gray-700"
-            >
-              <X size={12} />
-              Stop
-            </button>
-          )}
-        </span>
-      </div>
+        }
+        onExit={onExit}
+      />
 
       <button
         ref={botRef}
@@ -336,47 +277,15 @@ export default function SpookyPeekaboo({
         </m.span>
       )}
 
-      {phase === 'intro' && (
-        <m.p
-          className="pointer-events-none absolute inset-0 z-20 grid place-items-center px-6 pb-8 text-center text-gray-700 dark:text-gray-200"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-        >
-          Tap me when I peek out!
-        </m.p>
-      )}
+      {phase === 'intro' && <GameIntro>Tap me when I peek out!</GameIntro>}
 
       {phase === 'over' && result && (
-        <m.div
-          className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-1 px-6 pb-12 text-center"
-          initial={{ opacity: 0, y: 6 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.25 }}
-        >
-          <span className="font-sans text-4xl font-extrabold tracking-tight text-gray-900 dark:text-gray-100">
-            {result.score}
-          </span>
-          <span className="text-gray-500 dark:text-gray-400">
-            {result.score === 1 ? 'tickle' : 'tickles'} ·{' '}
-            {result.isNew ? 'new best!' : `best ${result.best}`}
-          </span>
-          <span className="mt-3 flex flex-wrap justify-center gap-2 font-sans">
-            <button
-              type="button"
-              onClick={playAgain}
-              className="rounded-full bg-emerald-500 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-emerald-600 dark:bg-emerald-400 dark:text-gray-900 dark:hover:bg-emerald-300"
-            >
-              Play again
-            </button>
-            <button
-              type="button"
-              onClick={onExit}
-              className="rounded-full border border-gray-200 bg-gray-50 px-4 py-2 text-sm text-gray-600 transition-colors hover:bg-gray-100 dark:border-gray-700 dark:bg-gray-700/40 dark:text-gray-300 dark:hover:bg-gray-700"
-            >
-              Back to chat
-            </button>
-          </span>
-        </m.div>
+        <GameResult
+          result={result}
+          label={['tickle', 'tickles']}
+          onAgain={onAgain}
+          onMenu={onMenu}
+        />
       )}
     </div>
   );

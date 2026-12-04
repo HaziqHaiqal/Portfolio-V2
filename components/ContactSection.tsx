@@ -8,7 +8,7 @@ import { DEFAULT_CONTACT } from '@constants/contact';
 import type { Profile } from '@lib/supabase';
 import SpookyBot, { type SpookyMood } from '@components/Common/SpookyBot';
 import TerminalBar from '@components/Modal/TerminalBar';
-import SpookyPeekaboo from '@components/Modal/SpookyPeekaboo';
+import SpookyGames from '@components/Modal/SpookyGames';
 
 interface ContactSectionProps {
   profile: Partial<Profile> | null;
@@ -44,7 +44,7 @@ const COMMANDS = [
   { name: 'whatsapp', hint: 'chat on WhatsApp', icon: SiWhatsapp },
   { name: 'linkedin', hint: 'open my LinkedIn', icon: SiLinkedin },
   { name: 'github', hint: 'open my GitHub', icon: SiGithub },
-  { name: 'play', hint: 'play peekaboo with Spooky', icon: Gamepad2 },
+  { name: 'play', hint: 'play a game with Spooky', icon: Gamepad2 },
   { name: 'clear', hint: 'clear the screen', icon: Eraser },
 ];
 
@@ -298,7 +298,7 @@ const ContactSection = ({ profile, leaving = false }: ContactSectionProps) => {
       key: 'play',
       icon: Gamepad2,
       label: 'Play with Spooky',
-      detail: 'Peekaboo game',
+      detail: 'Mini games',
       onClick: startGame,
     },
     {
@@ -483,7 +483,7 @@ const ContactSection = ({ profile, leaving = false }: ContactSectionProps) => {
           style={{ minHeight: 160 }}
         >
           {playing ? (
-            <SpookyPeekaboo
+            <SpookyGames
               key={game}
               onExit={stopGame}
               className={`min-h-[220px] flex-1 rounded-xl border ${t.screen}`}
