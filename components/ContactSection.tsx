@@ -2,12 +2,13 @@
 
 import { useState, useRef, useEffect, useCallback } from 'react';
 import { m, AnimatePresence } from 'framer-motion';
-import { Mail, Eraser, Trash2 } from 'lucide-react';
+import { Mail, Eraser, Trash2, Gamepad2 } from 'lucide-react';
 import { SiGithub, SiLinkedin, SiWhatsapp } from 'react-icons/si';
 import { DEFAULT_CONTACT } from '@constants/contact';
 import type { Profile } from '@lib/supabase';
 import SpookyBot, { type SpookyMood } from '@components/Common/SpookyBot';
 import TerminalBar from '@components/Modal/TerminalBar';
+import SpookyPeekaboo from '@components/Modal/SpookyPeekaboo';
 
 interface ContactSectionProps {
   profile: Partial<Profile> | null;
@@ -43,6 +44,7 @@ const COMMANDS = [
   { name: 'whatsapp', hint: 'chat on WhatsApp', icon: SiWhatsapp },
   { name: 'linkedin', hint: 'open my LinkedIn', icon: SiLinkedin },
   { name: 'github', hint: 'open my GitHub', icon: SiGithub },
+  { name: 'play', hint: 'play peekaboo with Spooky', icon: Gamepad2 },
   { name: 'clear', hint: 'clear the screen', icon: Eraser },
 ];
 
@@ -58,12 +60,24 @@ const ContactSection = ({ profile, leaving = false }: ContactSectionProps) => {
   const giggleTimer = useRef(0);
   const wiggleRef = useRef<HTMLSpanElement>(null);
   const reactionTimer = useRef(0);
+  const [playing, setPlaying] = useState(false);
+  const [game, setGame] = useState(0);
 
   const react = useCallback((mood: SpookyMood, ms: number) => {
     window.clearTimeout(reactionTimer.current);
     setReaction(mood);
     reactionTimer.current = window.setTimeout(() => setReaction(null), ms);
   }, []);
+
+  const startGame = useCallback(() => {
+    setPlaying(true);
+    setGame((count) => count + 1);
+  }, []);
+
+  const stopGame = useCallback(() => {
+    setPlaying(false);
+    react('excited', 1600);
+  }, [react]);
 
   useEffect(() => {
     const timers = reactionTimer;
@@ -88,7 +102,7 @@ const ContactSection = ({ profile, leaving = false }: ContactSectionProps) => {
     if (screenRef.current) {
       screenRef.current.scrollTop = screenRef.current.scrollHeight;
     }
-  }, [entries]);
+  }, [entries, playing]);
 
   const t = {
     panel: 'bg-white dark:bg-gray-800',
@@ -213,6 +227,12 @@ const ContactSection = ({ profile, leaving = false }: ContactSectionProps) => {
       setInput('');
       if (!command) return;
 
+      if (command === 'play') {
+        startGame();
+        return;
+      }
+      setPlaying(false);
+
       if (command === 'clear') {
         setEntries([]);
         turnsRef.current = [];
@@ -260,10 +280,27 @@ const ContactSection = ({ profile, leaving = false }: ContactSectionProps) => {
           if (!asking) ask(raw.trim());
       }
     },
-    [push, openEmail, ask, asking, react, whatsappUrl, linkedinUrl, githubUrl]
+    [
+      push,
+      openEmail,
+      ask,
+      asking,
+      react,
+      startGame,
+      whatsappUrl,
+      linkedinUrl,
+      githubUrl,
+    ]
   );
 
   const actions = [
+    {
+      key: 'play',
+      icon: Gamepad2,
+      label: 'Play with Spooky',
+      detail: 'Peekaboo game',
+      onClick: startGame,
+    },
     {
       key: 'email',
       icon: Mail,
@@ -396,7 +433,7 @@ const ContactSection = ({ profile, leaving = false }: ContactSectionProps) => {
   return (
     <div className={`flex h-full flex-col ${t.panel}`}>
       <TerminalBar>
-        {entries.length > 0 && (
+        {entries.length > 0 && !playing && (
           <button
             type="button"
             onClick={() => {
@@ -445,83 +482,93 @@ const ContactSection = ({ profile, leaving = false }: ContactSectionProps) => {
           className={`relative flex flex-1 flex-col ${GUTTER} pb-6`}
           style={{ minHeight: 160 }}
         >
-          <button
-            type="button"
-            aria-label="Tickle Spooky"
-            onClick={tickle}
-            onMouseEnter={() => setSpookyHovered(true)}
-            onMouseLeave={() => setSpookyHovered(false)}
-            className="absolute right-6 top-[8px] z-10 -translate-y-full cursor-pointer rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/40 sm:right-10 lg:right-12"
-          >
-            <span className="pointer-events-none absolute bottom-full left-1/2 -translate-x-1/2">
-              <AnimatePresence>
-                {giggle && (
-                  <m.span
-                    key={tickles}
-                    className="block whitespace-nowrap font-mono text-xs font-bold text-emerald-600 dark:text-emerald-400"
-                    initial={{ opacity: 0, y: 4, scale: 0.8 }}
-                    animate={{ opacity: 1, y: -2, scale: 1 }}
-                    exit={{ opacity: 0, y: -8 }}
-                    transition={{ duration: 0.25 }}
-                  >
-                    {giggle}
-                  </m.span>
+          {playing ? (
+            <SpookyPeekaboo
+              key={game}
+              onExit={stopGame}
+              className={`min-h-[220px] flex-1 rounded-xl border ${t.screen}`}
+            />
+          ) : (
+            <>
+              <button
+                type="button"
+                aria-label="Tickle Spooky"
+                onClick={tickle}
+                onMouseEnter={() => setSpookyHovered(true)}
+                onMouseLeave={() => setSpookyHovered(false)}
+                className="absolute right-6 top-[8px] z-10 -translate-y-full cursor-pointer rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/40 sm:right-10 lg:right-12"
+              >
+                <span className="pointer-events-none absolute bottom-full left-1/2 -translate-x-1/2">
+                  <AnimatePresence>
+                    {giggle && (
+                      <m.span
+                        key={tickles}
+                        className="block whitespace-nowrap font-mono text-xs font-bold text-emerald-600 dark:text-emerald-400"
+                        initial={{ opacity: 0, y: 4, scale: 0.8 }}
+                        animate={{ opacity: 1, y: -2, scale: 1 }}
+                        exit={{ opacity: 0, y: -8 }}
+                        transition={{ duration: 0.25 }}
+                      >
+                        {giggle}
+                      </m.span>
+                    )}
+                  </AnimatePresence>
+                </span>
+                <span className="spooky-bob">
+                  <span ref={wiggleRef} className="block origin-bottom">
+                    <SpookyBot
+                      moods={IDLE_MOODS}
+                      mood={
+                        leaving
+                          ? 'sad'
+                          : reaction === 'laughing'
+                            ? reaction
+                            : asking
+                              ? 'thinking'
+                              : (reaction ??
+                                (spookyHovered
+                                  ? 'excited'
+                                  : input.trim()
+                                    ? 'typing'
+                                    : undefined))
+                      }
+                      className="block h-12 w-12 sm:h-14 sm:w-14"
+                    />
+                  </span>
+                </span>
+              </button>
+              <div
+                ref={screenRef}
+                onClick={() => inputRef.current?.focus()}
+                className={`min-h-0 flex-1 overflow-y-auto overscroll-contain rounded-xl border p-3 font-mono text-sm leading-6 sm:p-4 ${t.screen}`}
+              >
+                {entries.length === 0 ? (
+                  <div className={`space-y-1 italic ${t.screenMuted}`}>
+                    <div># ask Spooky about my work, services or prices</div>
+                    <div>
+                      # type <span className={t.accent}>help</span> for a list
+                      of commands
+                    </div>
+                  </div>
+                ) : (
+                  <div className="space-y-1.5">
+                    <AnimatePresence initial={false}>
+                      {entries.map((entry) => (
+                        <m.div
+                          key={entry.id}
+                          initial={{ opacity: 0, y: 4 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          transition={{ duration: 0.18 }}
+                        >
+                          {renderEntry(entry)}
+                        </m.div>
+                      ))}
+                    </AnimatePresence>
+                  </div>
                 )}
-              </AnimatePresence>
-            </span>
-            <span className="spooky-bob">
-              <span ref={wiggleRef} className="block origin-bottom">
-                <SpookyBot
-                  moods={IDLE_MOODS}
-                  mood={
-                    leaving
-                      ? 'sad'
-                      : reaction === 'laughing'
-                        ? reaction
-                        : asking
-                          ? 'thinking'
-                          : (reaction ??
-                            (spookyHovered
-                              ? 'excited'
-                              : input.trim()
-                                ? 'typing'
-                                : undefined))
-                  }
-                  className="block h-12 w-12 sm:h-14 sm:w-14"
-                />
-              </span>
-            </span>
-          </button>
-          <div
-            ref={screenRef}
-            onClick={() => inputRef.current?.focus()}
-            className={`min-h-0 flex-1 overflow-y-auto overscroll-contain rounded-xl border p-3 font-mono text-sm leading-6 sm:p-4 ${t.screen}`}
-          >
-            {entries.length === 0 ? (
-              <div className={`space-y-1 italic ${t.screenMuted}`}>
-                <div># ask Spooky about my work, services or prices</div>
-                <div>
-                  # type <span className={t.accent}>help</span> for a list of
-                  commands
-                </div>
               </div>
-            ) : (
-              <div className="space-y-1.5">
-                <AnimatePresence initial={false}>
-                  {entries.map((entry) => (
-                    <m.div
-                      key={entry.id}
-                      initial={{ opacity: 0, y: 4 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      transition={{ duration: 0.18 }}
-                    >
-                      {renderEntry(entry)}
-                    </m.div>
-                  ))}
-                </AnimatePresence>
-              </div>
-            )}
-          </div>
+            </>
+          )}
         </div>
       </div>
 

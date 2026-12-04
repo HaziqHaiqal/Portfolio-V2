@@ -258,12 +258,15 @@ export default function SpookyBot({
   excited = false,
   mood: forced,
   moods = MOODS,
+  ground = true,
 }: {
   className?: string;
   excited?: boolean;
   mood?: SpookyMood;
   /** The moods Spooky picks from when idle. */
   moods?: SpookyMood[];
+  /** The soft shadow under him, which looks odd when he peeks in sideways. */
+  ground?: boolean;
 }) {
   for (const src of [BODY, ARM_LEFT, ARM_RIGHT]) preload(src, { as: 'image' });
   const [idle, setIdle] = useState<SpookyMood>('happy');
@@ -347,7 +350,15 @@ export default function SpookyBot({
         </radialGradient>
       </defs>
 
-      <ellipse cx="24" cy="44.4" rx="12.5" ry="2" fill={`url(#${id}-ground)`} />
+      {ground && (
+        <ellipse
+          cx="24"
+          cy="44.4"
+          rx="12.5"
+          ry="2"
+          fill={`url(#${id}-ground)`}
+        />
+      )}
       <image
         href={ARM_LEFT}
         x="3.95"
