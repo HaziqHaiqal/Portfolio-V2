@@ -63,22 +63,7 @@ export default function InterestsSection({ interests }: InterestsSectionProps) {
       { threshold: 0.4 }
     );
     start.observe(board);
-    // Tapping a sticker slaps it down again.
-    const again = (event: MouseEvent) => {
-      const slap = (event.target as Element).closest<HTMLElement>(
-        '.interest-slap'
-      );
-      if (!slap) return;
-      slap.style.animation = 'none';
-      void slap.offsetWidth;
-      slap.style.animation = '';
-      slap.style.animationDelay = '0s';
-    };
-    board.addEventListener('click', again);
-    return () => {
-      start.disconnect();
-      board.removeEventListener('click', again);
-    };
+    return () => start.disconnect();
   }, [interests]);
 
   if (!interests || interests.length === 0) return null;
@@ -123,7 +108,7 @@ export default function InterestsSection({ interests }: InterestsSectionProps) {
                   <div className="interest-bob">
                     <div
                       className={cn(
-                        'interest-disc flex aspect-square cursor-pointer select-none flex-col items-center justify-center gap-[7%] rounded-full border-solid border-white font-extrabold leading-none text-white shadow-[0_12px_22px_-8px_rgba(0,0,0,.55)]',
+                        'interest-disc flex aspect-square select-none flex-col items-center justify-center gap-[7%] rounded-full border-solid border-white font-extrabold leading-none text-white shadow-[0_12px_22px_-8px_rgba(0,0,0,.55)]',
                         color
                       )}
                     >
