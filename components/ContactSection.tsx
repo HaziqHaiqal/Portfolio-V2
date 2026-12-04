@@ -297,8 +297,8 @@ const ContactSection = ({ profile, leaving = false }: ContactSectionProps) => {
     {
       key: 'play',
       icon: Gamepad2,
-      label: 'Play with Spooky',
-      detail: 'Mini games',
+      label: 'Games',
+      detail: 'Play with Spooky',
       onClick: startGame,
     },
     {
