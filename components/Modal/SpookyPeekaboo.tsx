@@ -5,7 +5,7 @@ import { m } from 'framer-motion';
 import { X } from 'lucide-react';
 import SpookyBot, { type SpookyMood } from '@components/Common/SpookyBot';
 
-const ROUND = 20_000;
+const ROUND = 25_000;
 const BEST_KEY = 'spooky-peekaboo-best';
 const GIGGLES = ['hehe', 'haha!', 'hihi'];
 const PEEK_MOODS: SpookyMood[] = ['happy', 'wink', 'whistling', 'surprised'];
@@ -39,6 +39,8 @@ interface Giggle {
 const rand = (min: number, max: number) => min + Math.random() * (max - min);
 const clamp = (value: number, min: number, max: number) =>
   Math.min(max, Math.max(min, value));
+const lerp = (from: number, to: number, amount: number) =>
+  from + (to - from) * amount;
 
 const readBest = () => {
   try {
@@ -118,11 +120,18 @@ export default function SpookyPeekaboo({
         return { side, along, turn: 180, x: W * along - S / 2, y: out - S };
       return { side, along, turn: 0, x: W * along - S / 2, y: H - out };
     };
+    // 0 at the start of the round, 1 as the clock runs out, rising fastest at the end.
+    const rush = () => {
+      if (!playing) return 0;
+      return clamp(1 - (ends - performance.now()) / ROUND, 0, 1) ** 2;
+    };
     const place = (target: Spot, hidden: boolean, glide: boolean) => {
       const angle = (target.turn * Math.PI) / 180;
       const away = hidden ? S : 0;
       bot.style.transition =
-        glide && !still ? 'transform 170ms ease-out' : 'none';
+        glide && !still
+          ? `transform ${Math.round(lerp(170, 110, rush()))}ms ease-out`
+          : 'none';
       bot.style.transform = `translate(${target.x - Math.sin(angle) * away}px, ${target.y + Math.cos(angle) * away}px) rotate(${target.turn}deg)`;
     };
     const popOut = (target: Spot, face?: SpookyMood) => {
@@ -154,10 +163,10 @@ export default function SpookyPeekaboo({
         spotAt(side, along),
         PEEK_MOODS[Math.floor(Math.random() * PEEK_MOODS.length)]
       );
-      // He gets quicker with every tickle.
-      later(Math.max(560, 1250 - tickles * 45), () => {
+      later(lerp(1300, 450, rush()), () => {
         hide();
-        later(rand(250, 700), peek);
+        const pace = rush();
+        later(rand(lerp(280, 120, pace), lerp(700, 260, pace)), peek);
       });
     };
 
@@ -215,9 +224,10 @@ export default function SpookyPeekaboo({
       setScore(tickles);
       stopTimers();
       laugh();
-      later(300, () => {
+      later(lerp(300, 220, rush()), () => {
         hide();
-        later(rand(300, 650), peek);
+        const pace = rush();
+        later(rand(lerp(300, 140, pace), lerp(650, 300, pace)), peek);
       });
     };
 
