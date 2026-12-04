@@ -11,6 +11,8 @@ import TerminalBar from '@components/Modal/TerminalBar';
 
 interface ContactSectionProps {
   profile: Partial<Profile> | null;
+  /** The pointer is on the close button, so Spooky looks sad. */
+  leaving?: boolean;
 }
 
 interface Entry {
@@ -32,7 +34,7 @@ const LIST_ITEM = /^\s*(?:[-*•]|(\d+)[.)])\s+(.*)$/;
 const GREETING = "Hi, I'm Spooky.";
 
 const GUTTER = 'px-4 sm:px-6 lg:px-8';
-// Inside the chat a random sad or confused face would read as a reaction.
+// Inside the chat a random sad or shy face would read as a reaction.
 const IDLE_MOODS: SpookyMood[] = ['wink', 'sleepy', 'surprised'];
 const GIGGLES = ['hehe', 'haha!', 'hihi'];
 
@@ -44,7 +46,7 @@ const COMMANDS = [
   { name: 'clear', hint: 'clear the screen', icon: Eraser },
 ];
 
-const ContactSection = ({ profile }: ContactSectionProps) => {
+const ContactSection = ({ profile, leaving = false }: ContactSectionProps) => {
   const [input, setInput] = useState('');
   const [entries, setEntries] = useState<Entry[]>([]);
   const [asking, setAsking] = useState(false);
@@ -192,7 +194,7 @@ const ContactSection = ({ profile }: ContactSectionProps) => {
         answer = SPOOKY_FALLBACK;
         mood = 'sad';
       }
-      if (answer.startsWith("Oops, that's outside")) mood = 'confused';
+      if (answer.startsWith("Oops, that's outside")) mood = 'shy';
       else if (answer.includes("can't answer that right now")) mood = 'sad';
       show(answer, false);
       turnsRef.current.push(
@@ -472,16 +474,18 @@ const ContactSection = ({ profile }: ContactSectionProps) => {
                 <SpookyBot
                   moods={IDLE_MOODS}
                   mood={
-                    reaction === 'laughing'
-                      ? reaction
-                      : asking
-                        ? 'thinking'
-                        : (reaction ??
-                          (spookyHovered
-                            ? 'excited'
-                            : input.trim()
-                              ? 'typing'
-                              : undefined))
+                    leaving
+                      ? 'sad'
+                      : reaction === 'laughing'
+                        ? reaction
+                        : asking
+                          ? 'thinking'
+                          : (reaction ??
+                            (spookyHovered
+                              ? 'excited'
+                              : input.trim()
+                                ? 'typing'
+                                : undefined))
                   }
                   className="block h-12 w-12 sm:h-14 sm:w-14"
                 />

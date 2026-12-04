@@ -207,7 +207,7 @@ export default function SystemBuilder({
     const place = () => {
       frame = 0;
       const rect = bar.getBoundingClientRect();
-      const corner = window.innerWidth >= 640 ? 88 : 64;
+      const corner = window.innerWidth >= 640 ? 96 : 72;
       if (
         rect.height &&
         rect.top < window.innerHeight &&

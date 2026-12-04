@@ -9,22 +9,26 @@ export type SpookyMood =
   | 'typing'
   | 'laughing'
   | 'excited'
-  | 'confused'
+  | 'shy'
+  | 'whistling'
   | 'sad'
   | 'sleepy'
   | 'surprised'
   | 'wink';
 
 const MOODS: SpookyMood[] = [
-  'confused',
+  'shy',
   'sad',
   'sleepy',
   'surprised',
   'wink',
   'excited',
+  'whistling',
 ];
 const INK = '#232838';
 const ACCENT = '#6B8EC4';
+const TEAR = '#8fd3fe';
+const BLUSH = '#f07c98';
 const BODY = '/spooky/plush-body-4.webp';
 const ARM_LEFT = '/spooky/plush-arm-left.webp';
 const ARM_RIGHT = '/spooky/plush-arm-right.webp';
@@ -72,6 +76,31 @@ const eye = (cx: number, cy = 23, rx = 1.8, ry = 2.6) => (
     />
   </g>
 );
+
+// A big eye with tears welling up along the bottom.
+const teary = (cx: number, cy = 23.2) => (
+  <g className="spooky-eye">
+    <ellipse cx={cx} cy={cy} rx="2.35" ry="2.9" fill={INK} />
+    <path
+      d={`M${cx - 2.2} ${cy + 0.7}q2.2 1.1 4.4 0q-.35 2.25-2.2 2.25t-2.2-2.25z`}
+      fill={TEAR}
+      opacity="0.85"
+    />
+    <ellipse cx={cx - 0.75} cy={cy - 1.05} rx="1" ry="0.95" fill="#fff" />
+    <circle cx={cx + 0.9} cy={cy + 1.5} r="0.45" fill="#fff" />
+  </g>
+);
+
+const blush = (x: number) =>
+  [0, 1.1, 2.2].map((step) => (
+    <path
+      key={step}
+      d={`M${x + step} 31.3l.7-1.4`}
+      {...line}
+      stroke={BLUSH}
+      strokeWidth={0.5}
+    />
+  ));
 
 function Face({ mood }: { mood: SpookyMood }) {
   switch (mood) {
@@ -128,36 +157,50 @@ function Face({ mood }: { mood: SpookyMood }) {
           </Mouth>
         </>
       );
-    case 'confused':
+    case 'shy':
       return (
         <>
-          <Left>{eye(18)}</Left>
+          <Left>
+            <path d="M16.3 23.8q1.7-2.1 3.4 0" {...line} strokeWidth={1.5} />
+          </Left>
           <Right>
-            {eye(30, 23.4, 1.5, 1.9)}
-            <path d="M28 18.8l3.6-.9" {...line} />
+            <path d="M28.3 23.8q1.7-2.1 3.4 0" {...line} strokeWidth={1.5} />
           </Right>
+          {blush(14.3)}
+          {blush(30.6)}
           <Mouth>
-            <path d="M21.6 28.4q1.2-1.2 2.4 0t2.4 0" {...line} />
+            <path
+              d="M22.2 27.6q.45.5.9 0t.9 0t.9 0t.9 0"
+              {...line}
+              strokeWidth={1}
+            />
           </Mouth>
-          <text x="38.6" y="13.4" fontSize="7" fontWeight="700" fill={ACCENT}>
-            ?
+        </>
+      );
+    case 'whistling':
+      return (
+        <>
+          <Left>{eye(18.9, 22.3, 1.7, 2.3)}</Left>
+          <Right>{eye(30.9, 22.3, 1.7, 2.3)}</Right>
+          <Mouth>
+            <circle cx="25.4" cy="28.4" r="0.8" {...line} strokeWidth={1} />
+          </Mouth>
+          <text x="35.6" y="16.4" fontSize="6" fontWeight="700" fill={ACCENT}>
+            ♪
           </text>
         </>
       );
     case 'sad':
       return (
         <>
-          <Left>
-            {eye(18, 23.6, 1.7, 2.3)}
-            <path d="M15.8 19.8l3.4-1" {...line} />
-          </Left>
-          <Right>
-            {eye(30, 23.6, 1.7, 2.3)}
-            <path d="M32.2 19.8l-3.4-1" {...line} />
-            <path d="M32.6 25.4q-1.3 1.9 0 2.7 1.3-.8 0-2.7z" fill="#7DD3FC" />
-          </Right>
+          <Left>{teary(18)}</Left>
+          <Right>{teary(30)}</Right>
           <Mouth>
-            <path d="M22.2 29q1.8-1.5 3.6 0" {...line} />
+            <path
+              d="M22 28.7q.6-.6 1.2 0t1.2 0t1.2 0"
+              {...line}
+              strokeWidth={1}
+            />
           </Mouth>
         </>
       );
@@ -233,9 +276,25 @@ export default function SpookyBot({
     const later = (ms: number, run: () => void) => {
       timer = window.setTimeout(run, ms);
     };
+    // Every face shows once, in a shuffled order, before any repeats, and never twice in a row.
+    let bag: SpookyMood[] = [];
+    let last: SpookyMood | null = null;
+    const next = () => {
+      if (!bag.length) {
+        bag = [...moods];
+        for (let i = bag.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [bag[i], bag[j]] = [bag[j], bag[i]];
+        }
+        if (bag.length > 1 && bag[bag.length - 1] === last)
+          [bag[0], bag[bag.length - 1]] = [bag[bag.length - 1], bag[0]];
+      }
+      last = bag.pop() ?? 'happy';
+      return last;
+    };
     const rest = () =>
       later(3500 + Math.random() * 4000, () => {
-        setIdle(moods[Math.floor(Math.random() * moods.length)]);
+        setIdle(next());
         later(2200, () => {
           setIdle('happy');
           rest();

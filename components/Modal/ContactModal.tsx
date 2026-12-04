@@ -48,6 +48,8 @@ const ContactModal = ({ profile }: ContactModalProps) => {
   const { isContactOpen, isChatVisible, toggleContact, closeContact } =
     useUIStore();
   const [hovered, setHovered] = useState(false);
+  // Only a hover that starts on the close button counts, not the one left over from opening.
+  const [closeHovered, setCloseHovered] = useState(false);
   const [greeting, setGreeting] = useState<string | null>(null);
 
   useEffect(() => {
@@ -118,7 +120,7 @@ const ContactModal = ({ profile }: ContactModalProps) => {
                 exit={{ opacity: 0, scale: 0.97, y: 16 }}
                 transition={{ type: 'spring', stiffness: 380, damping: 32 }}
               >
-                <ContactSection profile={profile} />
+                <ContactSection profile={profile} leaving={closeHovered} />
               </m.div>
             </div>
           </>
@@ -129,10 +131,13 @@ const ContactModal = ({ profile }: ContactModalProps) => {
         {isChatVisible && (
           <m.button
             key="contact-launcher"
-            onClick={toggleContact}
+            onClick={() => {
+              setCloseHovered(false);
+              toggleContact();
+            }}
             onPointerEnter={preload}
             onFocus={preload}
-            className="group fixed bottom-[max(0.5rem,env(safe-area-inset-bottom))] right-3 z-[70] flex h-12 w-12 items-center justify-center overflow-visible rounded-full outline-none transition-[bottom] duration-200 ease-out focus-visible:ring-4 focus-visible:ring-emerald-400/30 motion-reduce:transition-none sm:bottom-6 sm:right-6 sm:h-14 sm:w-14 [html[data-quote-bar]_&]:bottom-[var(--spooky-lift)]"
+            className="group fixed bottom-[max(0.5rem,env(safe-area-inset-bottom))] right-3 z-[70] flex h-14 w-14 items-center justify-center overflow-visible rounded-full outline-none transition-[bottom] duration-200 ease-out focus-visible:ring-4 focus-visible:ring-emerald-400/30 motion-reduce:transition-none sm:bottom-6 sm:right-6 sm:h-16 sm:w-16 [html[data-quote-bar]_&]:bottom-[var(--spooky-lift)]"
             initial={{ opacity: 0, scale: 0.5 }}
             animate={{ opacity: 1, scale: 1 }}
             exit={{ opacity: 0, scale: 0.5, transition: { duration: 0.15 } }}
@@ -143,8 +148,14 @@ const ContactModal = ({ profile }: ContactModalProps) => {
               delay: 0.6,
             }}
             whileHover={{ scale: 1.08, y: -2 }}
-            onHoverStart={() => setHovered(true)}
-            onHoverEnd={() => setHovered(false)}
+            onHoverStart={() => {
+              setHovered(true);
+              if (isContactOpen) setCloseHovered(true);
+            }}
+            onHoverEnd={() => {
+              setHovered(false);
+              setCloseHovered(false);
+            }}
             whileTap={{ scale: 0.94, y: 0 }}
             aria-expanded={isContactOpen}
             aria-label={
@@ -156,14 +167,14 @@ const ContactModal = ({ profile }: ContactModalProps) => {
                 <m.span
                   key="greeting"
                   aria-hidden="true"
-                  className="absolute bottom-full right-0 mb-1 origin-[calc(100%-24px)_100%] whitespace-nowrap rounded-xl border border-gray-200 bg-white px-3.5 py-2 text-sm font-semibold text-gray-900 shadow-lg dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100 sm:mb-0 sm:origin-[calc(100%-28px)_100%]"
+                  className="absolute bottom-full right-0 mb-1 origin-[calc(100%-28px)_100%] whitespace-nowrap rounded-xl border border-gray-200 bg-white px-3.5 py-2 text-sm font-semibold text-gray-900 shadow-lg dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100 sm:mb-0 sm:origin-[calc(100%-32px)_100%]"
                   initial={{ opacity: 0, y: 6, scale: 0.85 }}
                   animate={{ opacity: 1, y: 0, scale: 1 }}
                   exit={{ opacity: 0, y: 4, scale: 0.9 }}
                   transition={{ type: 'spring', stiffness: 420, damping: 24 }}
                 >
                   {greeting}
-                  <span className="absolute -bottom-[7px] right-[18px] h-3 w-3 rotate-45 border-b border-r border-gray-200 bg-white dark:border-gray-700 dark:bg-gray-800 sm:right-[22px]" />
+                  <span className="absolute -bottom-[7px] right-[22px] h-3 w-3 rotate-45 border-b border-r border-gray-200 bg-white dark:border-gray-700 dark:bg-gray-800 sm:right-[26px]" />
                 </m.span>
               )}
             </AnimatePresence>
@@ -192,7 +203,7 @@ const ContactModal = ({ profile }: ContactModalProps) => {
                 >
                   <SpookyBot
                     excited={hovered || !!greeting}
-                    className="h-10 w-10 drop-shadow-[0_5px_7px_rgba(15,23,42,0.28)] sm:h-11 sm:w-11"
+                    className="h-12 w-12 drop-shadow-[0_5px_7px_rgba(15,23,42,0.28)] sm:h-14 sm:w-14"
                   />
                 </m.span>
               )}
