@@ -103,6 +103,17 @@ export async function createProject(
     .single();
 
   if (error) throw error;
+
+  // Newest work goes first: move the new project to the top of the order, so older
+  // projects (and the art portfolio, kept last) stay below it without dragging.
+  const { data: rest, error: restError } = await db
+    .from('projects')
+    .select('id')
+    .neq('id', data.id)
+    .order('sort_order', { ascending: true });
+  if (restError) throw restError;
+  await reorderProjects(db, [data.id, ...(rest ?? []).map((p) => p.id)]);
+
   return data as Project;
 }
 
