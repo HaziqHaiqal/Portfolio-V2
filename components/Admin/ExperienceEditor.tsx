@@ -60,6 +60,7 @@ interface ExperienceData {
   is_current: boolean;
   description: string;
   responsibilities: string[];
+  projects: string[];
   technologies: string[];
   is_visible: boolean;
   companies?: Company;
@@ -73,6 +74,7 @@ const initialExperienceData: ExperienceData = {
   is_current: false,
   description: '',
   responsibilities: [],
+  projects: [],
   technologies: [],
   is_visible: true,
 };
@@ -114,6 +116,7 @@ async function loadExperiences(db: SupabaseClient): Promise<ExperienceData[]> {
     responsibilities: Array.isArray(experience.responsibilities)
       ? experience.responsibilities
       : [],
+    projects: Array.isArray(experience.projects) ? experience.projects : [],
     technologies: Array.isArray(experience.technologies)
       ? experience.technologies
       : [],
@@ -134,6 +137,7 @@ const prepareDbData = (data: ExperienceData, forUpdate = false) => {
     is_current: data.is_current,
     description: clean(data.description),
     responsibilities: data.responsibilities,
+    projects: data.projects,
     technologies: data.technologies,
     is_visible: data.is_visible,
     ...(forUpdate && { updated_at: new Date().toISOString() }),
@@ -470,6 +474,23 @@ export default function ExperienceEditor() {
                         </div>
                       )}
 
+                      {role.projects.length > 0 && (
+                        <div className="mt-3">
+                          <p className="admin-eyebrow mb-1.5">Projects</p>
+                          <div className="flex flex-wrap gap-1.5">
+                            {role.projects.map((project, i) => (
+                              <Badge
+                                key={`${project}-${i}`}
+                                variant="outline"
+                                className="px-2 py-0 text-[11px] font-normal"
+                              >
+                                {project}
+                              </Badge>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+
                       {role.responsibilities.length > 0 && (
                         <div className="mt-3">
                           <p className="admin-eyebrow mb-1.5">
@@ -542,6 +563,7 @@ function ExperienceForm({
     responsibilities: Array.isArray(experience.responsibilities)
       ? experience.responsibilities
       : [],
+    projects: Array.isArray(experience.projects) ? experience.projects : [],
     technologies: Array.isArray(experience.technologies)
       ? experience.technologies
       : [],
@@ -671,6 +693,17 @@ function ExperienceForm({
             onChange={(e) => set('description', e.target.value)}
             placeholder="What the role covered and who you worked with."
             className="min-h-[100px] resize-y"
+          />
+        </FormSection>
+
+        <FormSection
+          title="Projects"
+          description="Products or features you worked on. Press Enter to add."
+        >
+          <TagInput
+            value={formData.projects}
+            onChange={(next) => set('projects', next)}
+            placeholder="Overseas Transfer, Tabung Haji..."
           />
         </FormSection>
 

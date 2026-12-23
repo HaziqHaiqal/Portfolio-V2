@@ -10,7 +10,7 @@ export async function GET() {
 
   const jobs = experience.map(
     (job) =>
-      `- ${job.position}, ${job.companies?.name ?? 'Unknown'} (${year(job.start_date)} to ${job.is_current ? 'now' : year(job.end_date)})`
+      `- ${job.position}, ${job.companies?.name ?? 'Unknown'} (${year(job.start_date)} to ${job.is_current ? 'now' : year(job.end_date)})${job.projects?.length ? `. Projects: ${job.projects.join(', ')}` : ''}`
   );
   const schools = education.map(
     (item) =>

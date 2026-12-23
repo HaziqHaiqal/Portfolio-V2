@@ -821,6 +821,9 @@ export function buildFacts(topics: Topic[], portfolio: PortfolioData) {
     [
       `${item.position} at ${item.companies?.name ?? 'a company'}`,
       ...(item.responsibilities ?? []).slice(0, 3),
+      ...(item.projects?.length
+        ? [`projects: ${item.projects.join(', ')}`]
+        : []),
     ].join(': ')
   );
   const projects = portfolio.projects.map(

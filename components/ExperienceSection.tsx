@@ -306,6 +306,28 @@ const ExperienceSection = ({ experience }: ExperienceSectionProps) => {
                               </ul>
                             )}
 
+                            {role.projects && role.projects.length > 0 && (
+                              <div
+                                className={`mt-4 flex flex-wrap items-center gap-2 ${
+                                  left ? 'md:justify-end' : ''
+                                }`}
+                              >
+                                <span className="text-xs font-semibold text-gray-500 dark:text-gray-400">
+                                  Projects
+                                </span>
+                                <ul className="contents">
+                                  {role.projects.map((project, index) => (
+                                    <li
+                                      key={index}
+                                      className="rounded-full bg-blue-50 px-2 py-1 text-xs font-medium text-blue-700 dark:bg-blue-900/40 dark:text-blue-300"
+                                    >
+                                      {project}
+                                    </li>
+                                  ))}
+                                </ul>
+                              </div>
+                            )}
+
                             {role.technologies &&
                               role.technologies.length > 0 && (
                                 <ul

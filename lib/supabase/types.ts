@@ -49,6 +49,7 @@ export interface Experience {
   is_current: boolean;
   description?: string;
   responsibilities?: string[];
+  projects?: string[];
   technologies?: string[];
   is_visible: boolean;
   created_at?: string;
