@@ -5,5 +5,6 @@ export * from './interests';
 export * from './profile';
 export * from './projects';
 export * from './promoCodes';
+export * from './siteSettings';
 export * from './skills';
 export { UnauthorizedError } from './auth';

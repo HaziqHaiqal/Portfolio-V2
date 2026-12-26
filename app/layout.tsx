@@ -6,9 +6,11 @@ import './globals.css';
 import { ThemeProvider } from '@components/Provider/ThemeProvider';
 import { MaintenanceProvider } from '@components/Provider/MaintenanceProvider';
 import { MotionProvider } from '@components/Provider/MotionProvider';
+import { HeaderEffectProvider } from '@components/Provider/HeaderEffectProvider';
 import { Analytics } from '@vercel/analytics/next';
 import { ReactNode } from 'react';
 import { SITE_URL } from '@lib/site';
+import { getHeaderEffect } from '@lib/data';
 import { THEME_CANVAS, THEME_COOKIE } from '@constants/theme';
 
 const inter = Inter({
@@ -74,6 +76,7 @@ export default async function RootLayout({
 }>) {
   const cookieStore = await cookies();
   const isDarkMode = cookieStore.get(THEME_COOKIE)?.value !== 'light';
+  const headerEffect = await getHeaderEffect();
 
   return (
     <html
@@ -93,7 +96,9 @@ export default async function RootLayout({
         <script dangerouslySetInnerHTML={{ __html: SPLASH_ONCE }} />
         <ThemeProvider initialIsDarkMode={isDarkMode}>
           <MotionProvider>
-            <MaintenanceProvider>{children}</MaintenanceProvider>
+            <HeaderEffectProvider effect={headerEffect}>
+              <MaintenanceProvider>{children}</MaintenanceProvider>
+            </HeaderEffectProvider>
           </MotionProvider>
           <SpeedInsights />
           <Analytics />

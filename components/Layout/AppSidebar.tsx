@@ -14,6 +14,7 @@ import {
   LayoutDashboard,
   LogOut,
   LayoutTemplate,
+  Snowflake,
   Sparkles,
   TicketPercent,
   User as UserIcon,
@@ -58,6 +59,7 @@ const navigation: NavGroup[] = [
       { title: 'Projects', url: '/admin/projects', icon: FolderKanban },
       { title: 'Skills', url: '/admin/skills', icon: Sparkles },
       { title: 'Interests', url: '/admin/interests', icon: Heart },
+      { title: 'Header effect', url: '/admin/header-effect', icon: Snowflake },
     ],
   },
   {

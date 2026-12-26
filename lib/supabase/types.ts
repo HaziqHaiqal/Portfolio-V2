@@ -5,6 +5,8 @@
 // `null` values — these translate to SQL NULLs, which is how you clear a
 // column in an UPDATE.
 
+import type { HeaderEffect } from '@constants/occasions';
+
 export type NullableWritable<T> = {
   [K in keyof T]?: T[K] | null;
 };
@@ -30,6 +32,11 @@ export interface Profile {
   years_coding?: number;
   created_at?: string;
   updated_at?: string;
+}
+
+export interface SiteSettings {
+  header_effect_enabled: boolean;
+  header_effect: HeaderEffect;
 }
 
 export interface Company {

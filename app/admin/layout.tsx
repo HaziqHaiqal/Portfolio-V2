@@ -30,6 +30,7 @@ const pageTitles: Record<string, string> = {
   '/admin/education': 'Education',
   '/admin/skills': 'Skills',
   '/admin/interests': 'Interests',
+  '/admin/header-effect': 'Header effect',
   '/admin/promo-codes': 'Promo codes',
   '/admin/templates': 'Templates',
 };

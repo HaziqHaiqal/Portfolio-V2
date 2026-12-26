@@ -10,6 +10,7 @@ export type {
   Interest,
   ProjectImageRow,
   ProfileStatus,
+  SiteSettings,
   PromoCode,
   WebsiteTemplate,
 } from './types';

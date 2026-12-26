@@ -12,6 +12,20 @@ export function useHydrated() {
   );
 }
 
+const REDUCED_MOTION = '(prefers-reduced-motion: reduce)';
+function subscribeMotion(onChange: () => void) {
+  const query = window.matchMedia(REDUCED_MOTION);
+  query.addEventListener('change', onChange);
+  return () => query.removeEventListener('change', onChange);
+}
+export function useMotionAllowed() {
+  return useSyncExternalStore(
+    subscribeMotion,
+    () => !window.matchMedia(REDUCED_MOTION).matches,
+    () => false
+  );
+}
+
 export function useCurrentTime(updateInterval = 1000) {
   const [currentTime, setCurrentTime] = useState(() => new Date());
   const mounted = useHydrated();

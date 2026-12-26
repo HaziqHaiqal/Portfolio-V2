@@ -9,6 +9,7 @@ import { themeClasses } from '@constants/theme';
 import { PAGE_ACCENTS } from '@constants/colors';
 import { useUIStore } from '@lib/stores';
 import { useCurrentTime } from '@hooks/useCommon';
+import HeaderOccasion from '@components/Layout/HeaderOccasion';
 
 const mobileMenuVariants = {
   closed: {
@@ -85,8 +86,10 @@ const NavBar = () => {
 
   return (
     <>
+      <HeaderOccasion />
       <nav className="fixed left-1/2 top-6 z-50 hidden -translate-x-1/2 transform md:block">
         <div
+          data-nav-bar
           className={`enter-down rounded-full border px-6 py-4 shadow-2xl backdrop-blur-xl transition-all duration-300 lg:px-8 ${barClass}`}
         >
           <div className="flex items-center gap-5 lg:gap-8">
@@ -132,6 +135,7 @@ const NavBar = () => {
 
       <nav className="fixed left-4 right-4 top-4 z-50 md:hidden">
         <div
+          data-nav-bar
           className={`enter-down rounded-2xl border px-4 py-3 shadow-2xl backdrop-blur-xl transition-all duration-300 ${barClass}`}
         >
           <div className="flex items-center justify-between">
