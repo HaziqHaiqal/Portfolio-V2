@@ -60,7 +60,7 @@ const navigation: NavGroup[] = [
       { title: 'Projects', url: '/admin/projects', icon: FolderKanban },
       { title: 'Skills', url: '/admin/skills', icon: Sparkles },
       { title: 'Interests', url: '/admin/interests', icon: Heart },
-      { title: 'Header effect', url: '/admin/header-effect', icon: Snowflake },
+      { title: 'Festive', url: '/admin/festive', icon: Snowflake },
     ],
   },
   {

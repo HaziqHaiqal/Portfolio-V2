@@ -59,7 +59,8 @@ export default function OccasionCanvas({
     };
 
     const tick = (now: number) => {
-      const delta = Math.min((now - last) / 1000, 0.05);
+      // The first frame can be stamped slightly before the start.
+      const delta = Math.min(Math.max(now - last, 0) / 1000, 0.05);
       last = now;
       if (now - measuredAt > 400) {
         measuredAt = now;

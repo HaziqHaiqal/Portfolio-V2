@@ -75,7 +75,7 @@ function ThemeTile({
     >
       <input
         type="radio"
-        name="header-effect"
+        name="festive-theme"
         value={value}
         checked={checked}
         onChange={() => onPick(value)}
@@ -108,7 +108,7 @@ export default function HeaderEffectEditor() {
       if (!active) return;
       if (error) {
         console.error('Error loading site settings:', error);
-        toast.error('Could not load the header effect');
+        toast.error('Could not load the festive settings');
         setStatus('failed');
         return;
       }
@@ -150,10 +150,10 @@ export default function HeaderEffectEditor() {
       const result = unwrap(await updateSiteSettingsAction(settings));
       setSettings(result);
       setSaved(result);
-      toast.success('Header effect saved');
+      toast.success('Festive settings saved');
     } catch (error) {
-      console.error('Error saving header effect:', error);
-      toast.error(errorText(error, 'Could not save the header effect'));
+      console.error('Error saving festive settings:', error);
+      toast.error(errorText(error, 'Could not save the festive settings'));
     } finally {
       setSaving(false);
     }
@@ -173,18 +173,18 @@ export default function HeaderEffectEditor() {
   const { header_effect_enabled: enabled, header_effect: effect } = settings;
   const shown = effect === 'auto' ? today : effect;
   const message = !enabled
-    ? 'The effect is off'
+    ? 'The theme is off'
     : !shown
       ? 'No occasion today, so the header stays plain'
       : !motionAllowed
-        ? 'Your device is set to reduce motion, so the effect is hidden for you'
+        ? 'Your device is set to reduce motion, so the theme is hidden for you'
         : null;
 
   return (
     <m.div {...rise} className="space-y-6">
       <PageHeader
         eyebrow="Content"
-        title="Header effect"
+        title="Festive"
         description="Snow, fireworks and other festive touches around the header of your site."
         actions={
           <>
@@ -216,7 +216,7 @@ export default function HeaderEffectEditor() {
           description="Turn it off to keep the header plain on every page."
           control={
             <Switch
-              aria-label="Show the header effect on the site"
+              aria-label="Show the festive theme on the site"
               checked={enabled}
               onCheckedChange={(header_effect_enabled) =>
                 setSettings((current) => ({
