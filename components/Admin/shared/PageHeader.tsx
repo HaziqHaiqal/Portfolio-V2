@@ -8,7 +8,6 @@ interface PageHeaderProps {
   title: string;
   description?: string;
   actions?: React.ReactNode;
-  bloom?: boolean;
   className?: string;
 }
 
@@ -17,11 +16,10 @@ export function PageHeader({
   title,
   description,
   actions,
-  bloom = true,
   className,
 }: PageHeaderProps) {
   return (
-    <div className={cn('relative isolate', bloom && 'admin-bloom', className)}>
+    <div className={cn('relative isolate', className)}>
       <div className="relative z-10 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div className="min-w-0 space-y-2">
           {eyebrow && (

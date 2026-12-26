@@ -1395,13 +1395,13 @@
 
     --radius: 0.625rem;
 
-    --sidebar-background: 214 30% 7%;
-    --sidebar-foreground: 214 13% 66%;
-    --sidebar-primary: 212 92% 56%;
+    --sidebar-background: 214 27% 11%;
+    --sidebar-foreground: 214 14% 76%;
+    --sidebar-primary: 213 77% 47%;
     --sidebar-primary-foreground: 0 0% 100%;
-    --sidebar-accent: 214 22% 15%;
+    --sidebar-accent: 214 21% 18%;
     --sidebar-accent-foreground: 210 20% 96%;
-    --sidebar-border: 214 18% 16%;
+    --sidebar-border: 214 18% 19%;
     --sidebar-ring: 212 92% 56%;
 
     color-scheme: dark;
@@ -1415,11 +1415,6 @@
       linear-gradient(90deg, hsl(var(--border) / 0.32) 1px, transparent 1px);
     background-size: 56px 56px;
     background-position: center center;
-  }
-
-  .admin-grid-mask {
-    -webkit-mask-image: linear-gradient(to bottom, black, transparent 70%);
-    mask-image: linear-gradient(to bottom, black, transparent 70%);
   }
 
   .admin-raised {
@@ -1436,18 +1431,13 @@
       0 12px 28px -8px hsl(213 40% 3% / 0.7);
   }
 
-  .admin-bloom::before {
-    content: '';
-    position: absolute;
-    inset: -140px -30% auto -30%;
-    height: 420px;
+  .admin-backdrop {
     background: radial-gradient(
-      45% 55% at 34% 45%,
-      hsl(var(--primary) / 0.16),
-      transparent 70%
-    );
-    pointer-events: none;
-    z-index: 0;
+        60rem 28rem at 45% 3rem,
+        hsl(var(--primary) / 0.15),
+        transparent 72%
+      )
+      hsl(var(--background));
   }
 
   .admin-display {
