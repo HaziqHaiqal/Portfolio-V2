@@ -244,7 +244,7 @@ const HeroSection = ({ profile }: HeroSectionProps) => {
             >
               Hi, I&apos;m{' '}
               <span className="inline-block bg-gradient-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent">
-                {'Haziq Haiqal'}
+                Haziq
               </span>
             </h1>
           </div>
