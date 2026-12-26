@@ -14,6 +14,7 @@ import {
   LayoutDashboard,
   LogOut,
   LayoutTemplate,
+  MonitorSmartphone,
   Snowflake,
   Sparkles,
   TicketPercent,
@@ -77,6 +78,12 @@ const navigation: NavGroup[] = [
       { title: 'Templates', url: '/admin/templates', icon: LayoutTemplate },
     ],
   },
+  {
+    label: 'Account',
+    items: [
+      { title: 'Devices', url: '/admin/devices', icon: MonitorSmartphone },
+    ],
+  },
 ];
 
 export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
@@ -93,7 +100,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
         error,
       } = await supabase.auth.getUser();
       if (error) {
-        await supabase.auth.signOut();
+        await supabase.auth.signOut({ scope: 'local' });
         router.push('/login');
         return;
       }
@@ -107,7 +114,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
     url === '/admin' ? pathname === '/admin' : pathname.startsWith(url);
 
   const handleSignOut = async () => {
-    await supabase.auth.signOut();
+    await supabase.auth.signOut({ scope: 'local' });
     router.push('/login');
   };
 

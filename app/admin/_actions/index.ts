@@ -1,4 +1,5 @@
 export * from './companies';
+export * from './devices';
 export * from './education';
 export * from './experience';
 export * from './interests';

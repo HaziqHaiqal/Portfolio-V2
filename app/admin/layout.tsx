@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { ExternalLink } from 'lucide-react';
 
+import { DeviceKeeper } from '@components/Admin/DeviceKeeper';
 import { AppSidebar } from '@components/Layout/AppSidebar';
 import {
   SidebarInset,
@@ -31,6 +32,7 @@ const pageTitles: Record<string, string> = {
   '/admin/skills': 'Skills',
   '/admin/interests': 'Interests',
   '/admin/header-effect': 'Header effect',
+  '/admin/devices': 'Devices',
   '/admin/promo-codes': 'Promo codes',
   '/admin/templates': 'Templates',
 };
@@ -76,6 +78,7 @@ function DynamicBreadcrumb() {
 export default function Layout({ children }: { children: React.ReactNode }) {
   return (
     <div className="admin-theme min-h-screen bg-background font-inter text-foreground antialiased">
+      <DeviceKeeper />
       <SidebarProvider>
         <AppSidebar />
         <SidebarInset className="min-w-0 bg-background">

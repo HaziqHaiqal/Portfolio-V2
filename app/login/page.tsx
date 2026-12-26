@@ -1,10 +1,15 @@
 'use client';
 
-import { useState } from 'react';
+import { use, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { createBrowserSupabase } from '@lib/supabase/browser';
 
-export default function LoginPage() {
+export default function LoginPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ ended?: string }>;
+}) {
+  const { ended } = use(searchParams);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
@@ -35,6 +40,11 @@ export default function LoginPage() {
     <div className="flex min-h-screen items-center justify-center bg-gray-900 text-white">
       <div className="w-full max-w-md rounded-2xl bg-gray-800 p-8 shadow-lg">
         <h1 className="mb-6 text-center text-3xl font-bold">Admin Login</h1>
+        {ended && !message && (
+          <p role="status" className="mb-6 text-center text-sm text-gray-400">
+            This device was logged out. Log in again to continue.
+          </p>
+        )}
         <form onSubmit={handleLogin} className="space-y-6">
           <div>
             <label
