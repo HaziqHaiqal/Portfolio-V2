@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect } from 'react';
+import { isIdleOver } from '@lib/adminIdle';
 
 const EVERY = 60_000;
 
@@ -25,7 +26,8 @@ async function ping() {
 
 /** Notes this browser under Devices, at most once a minute. */
 export function noteThisDevice() {
-  if (!document.hidden && Date.now() - last >= EVERY) {
+  // Once the idle time is over, IdleLogout does the logging out.
+  if (!document.hidden && !isIdleOver() && Date.now() - last >= EVERY) {
     last = Date.now();
     latest = ping();
   }

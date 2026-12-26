@@ -2,6 +2,7 @@
 
 import { use, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { noteActivity } from '@lib/adminIdle';
 import { createBrowserSupabase } from '@lib/supabase/browser';
 
 export default function LoginPage({
@@ -31,6 +32,7 @@ export default function LoginPage({
       setMessage(`Error: ${error.message}`);
       setLoading(false);
     } else {
+      noteActivity();
       router.push('/admin');
       router.refresh();
     }
@@ -42,7 +44,9 @@ export default function LoginPage({
         <h1 className="mb-6 text-center text-3xl font-bold">Admin Login</h1>
         {ended && !message && (
           <p role="status" className="mb-6 text-center text-sm text-gray-400">
-            This device was logged out. Log in again to continue.
+            {ended === 'idle'
+              ? 'You were logged out because there was no activity. Log in again to continue.'
+              : 'This device was logged out. Log in again to continue.'}
           </p>
         )}
         <form onSubmit={handleLogin} className="space-y-6">

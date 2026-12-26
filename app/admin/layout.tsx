@@ -5,6 +5,7 @@ import {
   AdminHeaderProvider,
 } from '@components/Admin/AdminHeader';
 import { DeviceKeeper } from '@components/Admin/DeviceKeeper';
+import { IdleLogout } from '@components/Admin/IdleLogout';
 import { AppSidebar } from '@components/Layout/AppSidebar';
 import { SidebarInset, SidebarProvider } from '@components/ui/sidebar';
 import { Toaster } from '@components/ui/sonner';
@@ -13,6 +14,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
   return (
     <div className="admin-theme min-h-screen bg-background font-inter text-foreground antialiased">
       <DeviceKeeper />
+      <IdleLogout />
       <div aria-hidden className="admin-backdrop fixed inset-0" />
       {/* Same backdrop again, above the page, so content fades out behind the header bar. */}
       <div
