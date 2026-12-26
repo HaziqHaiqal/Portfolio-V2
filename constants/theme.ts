@@ -1,5 +1,8 @@
 export const THEME_COOKIE = 'portfolio-theme-preference';
 
+// The floating code shapes, terminal and code cards behind the public pages.
+export const SHOW_DECORATIONS: boolean = false;
+
 export const THEME_CANVAS = {
   light: '#f9fafb',
   dark: '#1f2937',

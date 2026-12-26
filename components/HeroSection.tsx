@@ -6,6 +6,7 @@ import { m } from 'framer-motion';
 import { Terminal } from 'lucide-react';
 import { SiGithub, SiLinkedin, SiWhatsapp } from 'react-icons/si';
 import type { Profile } from '@lib/supabase';
+import { SHOW_DECORATIONS } from '@constants/theme';
 
 interface HeroSectionProps {
   profile: Partial<Profile> | null;
@@ -99,35 +100,39 @@ const HeroSection = ({ profile }: HeroSectionProps) => {
       className={`relative flex min-h-screen items-center justify-center overflow-hidden px-6 pt-20 sm:pt-24 md:pt-36`}
     >
       <div className="relative z-10 mx-auto max-w-4xl text-center">
-        <div
-          className="enter-pop absolute -left-80 -top-24 hidden lg:block"
-          style={{ animationDuration: '0.8s', animationDelay: '0.5s' }}
-        >
-          <div className="hero-drift-terminal w-80 rounded-lg bg-gray-900 p-4 shadow-2xl">
-            <div className="mb-3 flex gap-2">
-              <div className="h-3 w-3 rounded-full bg-red-500" />
-              <div className="h-3 w-3 rounded-full bg-yellow-500" />
-              <div className="h-3 w-3 rounded-full bg-green-500" />
+        {SHOW_DECORATIONS && (
+          <>
+            <div
+              className="enter-pop absolute -left-80 -top-24 hidden lg:block"
+              style={{ animationDuration: '0.8s', animationDelay: '0.5s' }}
+            >
+              <div className="hero-drift-terminal w-80 rounded-lg bg-gray-900 p-4 shadow-2xl">
+                <div className="mb-3 flex gap-2">
+                  <div className="h-3 w-3 rounded-full bg-red-500" />
+                  <div className="h-3 w-3 rounded-full bg-yellow-500" />
+                  <div className="h-3 w-3 rounded-full bg-green-500" />
+                </div>
+                <div className="font-mono text-xs text-green-400">
+                  <TerminalLine />
+                  <div className="animate-pulse text-green-400">█</div>
+                </div>
+              </div>
             </div>
-            <div className="font-mono text-xs text-green-400">
-              <TerminalLine />
-              <div className="animate-pulse text-green-400">█</div>
-            </div>
-          </div>
-        </div>
 
-        <div
-          className="enter-right absolute -right-80 -top-20 hidden xl:block"
-          style={{ animationDuration: '0.8s', animationDelay: '0.3s' }}
-        >
-          <div
-            className={`hero-drift-code rounded-lg border border-gray-200 bg-white/80 p-4 text-gray-700 shadow-xl backdrop-blur-sm dark:border-gray-700 dark:bg-gray-800/80 dark:text-gray-300`}
-          >
-            <pre className="whitespace-pre-wrap text-left font-mono text-xs">
-              {codeSnippet}
-            </pre>
-          </div>
-        </div>
+            <div
+              className="enter-right absolute -right-80 -top-20 hidden xl:block"
+              style={{ animationDuration: '0.8s', animationDelay: '0.3s' }}
+            >
+              <div
+                className={`hero-drift-code rounded-lg border border-gray-200 bg-white/80 p-4 text-gray-700 shadow-xl backdrop-blur-sm dark:border-gray-700 dark:bg-gray-800/80 dark:text-gray-300`}
+              >
+                <pre className="whitespace-pre-wrap text-left font-mono text-xs">
+                  {codeSnippet}
+                </pre>
+              </div>
+            </div>
+          </>
+        )}
 
         <div
           className="enter-pop relative mb-8 md:mb-12"

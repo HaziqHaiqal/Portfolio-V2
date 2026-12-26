@@ -1,4 +1,5 @@
 import { CSSProperties } from 'react';
+import { SHOW_DECORATIONS } from '@constants/theme';
 
 const glyphs = [
   {
@@ -37,6 +38,8 @@ const glyphs = [
 ] as const;
 
 const FloatingElements = () => {
+  if (!SHOW_DECORATIONS) return null;
+
   return (
     <div className="pointer-events-none fixed inset-0">
       {glyphs.map((glyph) => (
