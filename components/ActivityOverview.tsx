@@ -12,9 +12,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@components/ui/select';
+import ActivityLoading from '@components/ActivityLoading';
 import SectionHeader from '@components/Common/SectionHeader';
 import { getCurrentYear } from '@lib/format';
-import { Week, GitHubData, GitHubStats, ContributionDay } from 'types/github';
+import type { Week, GitHubData, ContributionDay } from 'types/github';
 
 const MONTHS = [
   { short: 'Jan', full: 'January' },
@@ -31,35 +32,66 @@ const MONTHS = [
   { short: 'Dec', full: 'December' },
 ] as const;
 
+// The browser may have a year saved already, so its loader stays long enough to be seen.
+const YEAR_LOADER_MS = 800;
+
 const ordinal = (n: number) => {
   const s = ['th', 'st', 'nd', 'rd'];
   const v = n % 100;
   return `${n}${s[(v - 20) % 10] || s[v] || s[0]}`;
 };
 
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+
+/** The calendar of a year before its numbers are known. */
+const blankYear = (year: number) => {
+  const weeks: Week[] = [];
+  const day = new Date(Date.UTC(year, 0, 1));
+  while (day.getUTCFullYear() === year) {
+    const weekday = day.getUTCDay();
+    if (weekday === 0 || !weeks.length) weeks.push({ contributionDays: [] });
+    weeks[weeks.length - 1].contributionDays.push({
+      date: day.toISOString().slice(0, 10),
+      contributionCount: 0,
+      weekday,
+    });
+    day.setUTCDate(day.getUTCDate() + 1);
+  }
+  return weeks;
+};
+
 const formatTooltip = (day: ContributionDay) => {
   const [, month, dayOfMonth] = day.date.split('-').map(Number);
   const count = day.contributionCount;
   const label =
-    count === 0
-      ? 'No contributions'
-      : `${count} contribution${count === 1 ? '' : 's'}`;
+    count === 0 ? 'No contributions' : plural(count, 'contribution');
   return `${label} on ${MONTHS[month - 1].full} ${ordinal(dayOfMonth)}`;
 };
 
 const ActivityOverview = () => {
-  const [weeksData, setWeeksData] = useState<Week[]>([]);
-  const [maxCount, setMaxCount] = useState(1);
-  const [githubStats, setGithubStats] = useState<GitHubStats | null>(null);
-  const [loadedYear, setLoadedYear] = useState<string | null>(null);
+  // Every year loaded so far, so going back to one needs no loader.
+  const [years, setYears] = useState<Record<string, GitHubData | null>>({});
   const [selectedYear, setSelectedYear] = useState<string>(
     getCurrentYear().toString()
   );
 
-  const loading = loadedYear !== selectedYear;
-  const [accountCreationYear, setAccountCreationYear] = useState<number | null>(
-    null
+  const loading = !(selectedYear in years);
+  const [lastYear, setLastYear] = useState<string | null>(null);
+  // The first load draws the squares from left to right instead of showing a loader.
+  const firstLoad = lastYear === null;
+  const [onScreen, setOnScreen] = useState(false);
+
+  const data = years[selectedYear];
+  const weeksData = data?.calendar.weeks ?? blankYear(Number(selectedYear));
+  const githubStats = data?.stats;
+  const maxCount = Math.max(
+    1,
+    ...weeksData.flatMap((w) =>
+      w.contributionDays.map((d) => d.contributionCount)
+    )
   );
+  const accountCreationYear =
+    Object.values(years).find(Boolean)?.stats.accountCreationYear;
 
   const [tooltip, setTooltip] = useState<{
     content: string;
@@ -95,43 +127,31 @@ const ActivityOverview = () => {
     : [currentYear];
 
   useEffect(() => {
-    if (!inView) return;
+    if (!inView || !loading) return;
     let cancelled = false;
-    fetch(`/api/github?year=${selectedYear}`)
-      .then((r) => r.json())
-      .then((data: GitHubData) => {
-        if (cancelled) return;
-        if (data.calendar && data.stats) {
-          setWeeksData(data.calendar.weeks);
-          setGithubStats(data.stats);
-
-          if (data.stats.accountCreationYear) {
-            setAccountCreationYear(
-              (prev) => prev ?? data.stats.accountCreationYear ?? null
-            );
-          }
-
-          const max = Math.max(
-            ...data.calendar.weeks.flatMap((w) =>
-              w.contributionDays.map((d) => d.contributionCount)
-            )
-          );
-          setMaxCount(max || 1);
-        }
-        setLoadedYear(selectedYear);
-      })
-      .catch(() => {
-        if (cancelled) return;
-        setWeeksData([]);
-        setLoadedYear(selectedYear);
-      });
+    const keep = (result: GitHubData | null) => {
+      if (!cancelled) setYears((prev) => ({ ...prev, [selectedYear]: result }));
+    };
+    Promise.all([
+      fetch(`/api/github?year=${selectedYear}`).then(
+        (r) => r.json() as Promise<GitHubData>
+      ),
+      new Promise((done) => setTimeout(done, firstLoad ? 0 : YEAR_LOADER_MS)),
+    ])
+      .then(([result]) => keep(result.calendar && result.stats ? result : null))
+      .catch(() => keep(null));
 
     return () => {
       cancelled = true;
     };
-  }, [selectedYear, inView]);
+  }, [selectedYear, inView, loading, firstLoad]);
 
   const handleYearChange = (year: string) => {
+    // Forget a year that failed, so picking it again tries again.
+    setYears((prev) =>
+      Object.fromEntries(Object.entries(prev).filter(([, saved]) => saved))
+    );
+    setLastYear(selectedYear);
     setSelectedYear(year);
   };
 
@@ -166,6 +186,7 @@ const ActivityOverview = () => {
   }
 
   const showTooltip = (e: MouseEvent<HTMLDivElement>, day: ContributionDay) => {
+    if (!data) return;
     const r = e.currentTarget.getBoundingClientRect();
     setTooltip({
       content: formatTooltip(day),
@@ -205,30 +226,11 @@ const ActivityOverview = () => {
         <div className="flex justify-center">
           <m.div
             className="relative w-full max-w-[920px]"
-            initial={{ opacity: 0, x: 50 }}
-            whileInView={{ opacity: 1, x: 0 }}
-            transition={{ duration: 0.8, delay: 0.2 }}
             viewport={{ once: true }}
+            onViewportEnter={() => setOnScreen(true)}
           >
-            {loading ? (
-              <div
-                className={`min-h-[240px] w-full rounded-2xl border border-white/50 bg-white/90 p-4 shadow-2xl backdrop-blur-sm dark:border-gray-700/50 dark:bg-gray-800/90 md:min-h-[344px] md:rounded-3xl md:p-8`}
-              >
-                <div className="flex items-center justify-center py-12">
-                  <m.div
-                    className="h-8 w-8 rounded-full border-4 border-blue-500 border-t-transparent"
-                    animate={{ rotate: 360 }}
-                    transition={{
-                      duration: 1,
-                      repeat: Infinity,
-                      ease: 'linear',
-                    }}
-                  />
-                  <span className={`ml-3 text-gray-700 dark:text-gray-300`}>
-                    Loading GitHub data...
-                  </span>
-                </div>
-              </div>
+            {loading && lastYear ? (
+              <ActivityLoading from={lastYear} year={selectedYear} />
             ) : (
               <>
                 <div
@@ -240,8 +242,13 @@ const ActivityOverview = () => {
                     >
                       <SiGithub size={16} className="shrink-0 md:h-5 md:w-5" />
                       <span className="truncate">
-                        {githubStats?.totalContributions ?? 0} contributions in{' '}
-                        {selectedYear}
+                        {githubStats
+                          ? plural(
+                              githubStats.totalContributions,
+                              'contribution'
+                            )
+                          : 'Contributions'}{' '}
+                        in {selectedYear}
                       </span>
                     </h3>
 
@@ -258,7 +265,7 @@ const ActivityOverview = () => {
                           <SelectTrigger
                             className={`h-8 w-20 border-gray-300 bg-white text-xs dark:border-gray-600 dark:bg-gray-700 dark:text-gray-200`}
                           >
-                            <SelectValue />
+                            <SelectValue>{selectedYear}</SelectValue>
                           </SelectTrigger>
                           <SelectContent className="border-gray-200 bg-white dark:border-gray-700 dark:bg-gray-800">
                             {availableYears.map((year) => (
@@ -298,7 +305,8 @@ const ActivityOverview = () => {
                             {weeksData.map((week, wIdx) => (
                               <div
                                 key={wIdx}
-                                className="flex flex-col gap-0.5 md:gap-1"
+                                // The year can start midweek, so its first days go at the bottom.
+                                className={`flex flex-col gap-0.5 md:gap-1 ${wIdx === 0 ? 'justify-end' : ''}`}
                               >
                                 {week.contributionDays.map(
                                   (day, dIdx: number) => {
@@ -306,10 +314,13 @@ const ActivityOverview = () => {
                                     return (
                                       <div
                                         key={dIdx}
-                                        className="activity-cell h-2 w-2 cursor-pointer rounded-sm transition-transform hover:rotate-45 hover:scale-[1.8] md:h-3 md:w-3"
+                                        className={`${firstLoad ? 'activity-cell' : ''} h-2 w-2 cursor-pointer rounded-sm transition hover:rotate-45 hover:scale-[1.8] md:h-3 md:w-3`}
                                         style={{
                                           backgroundColor:
                                             intensityColor(count),
+                                          animationPlayState: onScreen
+                                            ? 'running'
+                                            : 'paused',
                                           animationDelay: `${(wIdx * 7 + dIdx) * 0.02}s`,
                                         }}
                                         onMouseEnter={(e) =>
@@ -348,7 +359,7 @@ const ActivityOverview = () => {
                         Total commits
                       </span>
                       <span className="font-bold text-orange-600">
-                        {githubStats?.totalCommits || 0}
+                        {githubStats?.totalCommits ?? '–'}
                       </span>
                     </div>
                     <div className="flex items-center justify-between">
@@ -356,7 +367,7 @@ const ActivityOverview = () => {
                         Longest streak
                       </span>
                       <span className="font-bold text-blue-600">
-                        {longestStreak} days
+                        {data ? plural(longestStreak, 'day') : '–'}
                       </span>
                     </div>
                   </div>

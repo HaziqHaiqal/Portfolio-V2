@@ -1324,8 +1324,19 @@
     }
   }
 
+  .year-roll {
+    animation: year-roll 0.5s cubic-bezier(0.2, 0.75, 0.25, 1);
+  }
+
+  @keyframes year-roll {
+    from {
+      transform: var(--from);
+    }
+  }
+
   @media (prefers-reduced-motion: reduce) {
-    .activity-cell {
+    .activity-cell,
+    .year-roll {
       animation: none;
     }
   }
