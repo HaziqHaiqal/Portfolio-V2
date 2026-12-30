@@ -40,18 +40,20 @@ export function useCurrentTime(updateInterval = 1000) {
   return { currentTime, mounted };
 }
 
-/** False once the page is scrolled down; the gap between the two stops it flickering. */
-export function useAtTop() {
-  const [atTop, setAtTop] = useState(true);
+/** Where the countdown would start to slide behind the header. */
+export const COUNTDOWN_LEAVES_AT = 16;
+
+export function useScrolledPast(distance: number) {
+  const [past, setPast] = useState(false);
 
   useEffect(() => {
-    const update = () => setAtTop((was) => window.scrollY < (was ? 60 : 20));
+    const update = () => setPast(window.scrollY > distance);
     update();
     window.addEventListener('scroll', update, { passive: true });
     return () => window.removeEventListener('scroll', update);
-  }, []);
+  }, [distance]);
 
-  return atTop;
+  return past;
 }
 
 export function useKeyboardShortcuts() {

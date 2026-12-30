@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import dynamic from 'next/dynamic';
 import Image from 'next/image';
 import { m } from 'framer-motion';
 import { Terminal } from 'lucide-react';
@@ -8,6 +9,8 @@ import { SiGithub, SiLinkedin, SiWhatsapp } from 'react-icons/si';
 import { useNewYear } from '@components/Provider/HeaderEffectProvider';
 import type { Profile } from '@lib/supabase';
 import { SHOW_DECORATIONS } from '@constants/theme';
+
+const NewYearCountdown = dynamic(() => import('@components/NewYearCountdown'));
 
 interface HeroSectionProps {
   profile: Partial<Profile> | null;
@@ -89,9 +92,10 @@ const TypedRole = () => {
 
 const HeroSection = ({ profile }: HeroSectionProps) => {
   const whatsappUrl = profile?.whatsapp_url;
-  // The header is taller while it holds the countdown.
-  const topSpace = useNewYear()
-    ? 'pt-[188px] sm:pt-[204px] md:pt-[228px]'
+  const newYear = useNewYear();
+  // Room for the countdown between the header and the photo.
+  const topSpace = newYear
+    ? 'pt-[208px] sm:pt-[232px] md:pt-[248px] [@media(max-height:760px)]:md:pt-[226px]'
     : 'pt-20 sm:pt-24 md:pt-36';
   const codeSnippet = `const developer = {\n  name: '${
     profile?.display_name
@@ -104,6 +108,7 @@ const HeroSection = ({ profile }: HeroSectionProps) => {
       id="home"
       className={`relative flex min-h-screen items-center justify-center overflow-hidden px-6 ${topSpace}`}
     >
+      {newYear && <NewYearCountdown {...newYear} />}
       <div className="relative z-10 mx-auto max-w-4xl text-center">
         {SHOW_DECORATIONS && (
           <>

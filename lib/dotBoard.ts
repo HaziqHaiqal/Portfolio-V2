@@ -55,12 +55,10 @@ const BURST_MS = 1500;
 
 const LOOK = {
   dark: {
-    off: 'rgb(148 163 184 / 0.17)',
     lit: '#f8fafc',
     sparks: ['#a78bfa', '#60a5fa', '#4ade80', '#facc15'],
   },
   light: {
-    off: 'rgb(100 116 139 / 0.17)',
     lit: '#111827',
     sparks: ['#8b5cf6', '#3b82f6', '#22c55e', '#eab308'],
   },
@@ -138,25 +136,20 @@ interface BoardOptions {
   fireworks: boolean;
 }
 
-/** A board of dots that shows the time left, then the new year. */
+/** Dots that spell the time left, then the new year, with fireworks beside them. */
 export function createDotBoard(
   canvas: HTMLCanvasElement,
   options: BoardOptions
 ) {
   const { width, height, pitch, top, target, year, dark, fireworks } = options;
   const ctx = canvas.getContext('2d');
-  const backdrop = document.createElement('canvas');
-  const backdropCtx = backdrop.getContext('2d');
-  if (!ctx || !backdropCtx) return null;
+  if (!ctx) return null;
 
   const look = LOOK[dark ? 'dark' : 'light'];
   const ratio = Math.min(window.devicePixelRatio || 1, 3);
-  for (const layer of [canvas, backdrop]) {
-    layer.width = Math.round(width * ratio);
-    layer.height = Math.round(height * ratio);
-  }
+  canvas.width = Math.round(width * ratio);
+  canvas.height = Math.round(height * ratio);
   ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-  backdropCtx.setTransform(ratio, 0, 0, ratio, 0, 0);
 
   // Every text is an even number of dots wide, so an even board centres it.
   const cols = Math.ceil(width / pitch / 2) * 2;
@@ -165,32 +158,24 @@ export function createDotBoard(
   const rows = Math.ceil((height - offset) / pitch);
   const firstRow = Math.round((top - offset) / pitch);
 
-  // The dots fade in below the menu, so its text stays easy to read.
-  const strength = (row: number) =>
-    Math.min(1, Math.max(0, (row / firstRow - 0.35) / 0.65));
+  const lastRow = firstRow + DIGIT_ROWS;
 
-  const dot = (
-    layer: CanvasRenderingContext2D,
-    col: number,
-    row: number,
-    size: number
-  ) => {
-    layer.beginPath();
-    layer.arc(
+  // The fireworks fade out below the digits, before they reach the photo.
+  const fadeFrom = firstRow + DIGIT_ROWS / 2;
+  const strength = (row: number) =>
+    Math.min(1, Math.max(0, (rows - 1 - row) / (rows - 1 - fadeFrom))) ** 1.6;
+
+  const dot = (col: number, row: number, size: number) => {
+    ctx.beginPath();
+    ctx.arc(
       left + (col + 0.5) * pitch,
       offset + (row + 0.5) * pitch,
       pitch * size,
       0,
       Math.PI * 2
     );
-    layer.fill();
+    ctx.fill();
   };
-
-  backdropCtx.fillStyle = look.off;
-  for (let row = 0; row < rows; row++) {
-    backdropCtx.globalAlpha = strength(row);
-    for (let col = 0; col < cols; col++) dot(backdropCtx, col, row, 0.34);
-  }
 
   let bursts: Burst[] = [];
   let nextBurst = 300;
@@ -203,7 +188,9 @@ export function createDotBoard(
     const side = Math.random() < 0.5 ? -1 : 1;
     bursts.push({
       col: Math.round(cols / 2 + side * (clear + Math.random() * room)),
-      row: Math.round(firstRow + DIGIT_ROWS * (0.1 + Math.random() * 0.7)),
+      row: Math.round(
+        firstRow * 0.6 + Math.random() * (lastRow - firstRow * 0.6)
+      ),
       reach: 7 + Math.random() * 5,
       dots: 12 + Math.floor(Math.random() * 6),
       turn: Math.random() * Math.PI * 2,
@@ -224,9 +211,11 @@ export function createDotBoard(
         nextBurst -= elapsed;
         if (nextBurst <= 0) {
           launch(textWidth);
-          nextBurst = over
+          const pause = over
             ? 240 + Math.random() * 260
             : 900 + Math.random() * 900;
+          // Wider boards have more sky to fill.
+          nextBurst = pause * Math.min(1, Math.max(0.45, 90 / cols));
         }
         for (const burst of bursts) burst.age += elapsed / BURST_MS;
         bursts = bursts.filter((burst) => burst.age < 1.1);
@@ -235,20 +224,17 @@ export function createDotBoard(
       shown = text;
 
       ctx.clearRect(0, 0, width, height);
-      ctx.drawImage(backdrop, 0, 0, width, height);
       for (const burst of bursts) {
         ctx.fillStyle = burst.color;
         eachSpark(burst, (col, row, alpha) => {
           ctx.globalAlpha = alpha * strength(row);
-          dot(ctx, col, row, 0.38);
+          dot(col, row, 0.38);
         });
       }
       ctx.globalAlpha = 1;
       ctx.fillStyle = look.lit;
       const start = (cols - textWidth) / 2;
-      eachDigitDot(text, (col, row) =>
-        dot(ctx, start + col, firstRow + row, 0.42)
-      );
+      eachDigitDot(text, (col, row) => dot(start + col, firstRow + row, 0.42));
     },
   };
 }
