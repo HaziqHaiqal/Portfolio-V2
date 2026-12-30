@@ -121,6 +121,20 @@ export function occasionOn(date: Date): OccasionId | null {
   return matches[(today.md % 100) % matches.length]?.id ?? null;
 }
 
+export interface NewYear {
+  year: number;
+  /** Its first moment in Malaysia, in milliseconds. */
+  target: number;
+}
+
+/** The year being counted down to on 31 December, and welcomed on 1 January. */
+export function newYearOn(date: Date): NewYear | null {
+  const { iso, md } = dayOf(date);
+  if (md !== 1231 && md !== 101) return null;
+  const year = Number(iso.slice(0, 4)) + (md === 1231 ? 1 : 0);
+  return { year, target: Date.parse(`${year}-01-01T00:00:00+08:00`) };
+}
+
 const YEARS_AHEAD = 4;
 
 /** When each occasion is next on, counting from the given day. */

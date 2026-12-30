@@ -1,15 +1,19 @@
 'use client';
 
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { m, AnimatePresence } from 'framer-motion';
 import { Sun, Moon, Menu, X } from 'lucide-react';
+import { useNewYear } from '@components/Provider/HeaderEffectProvider';
 import { useTheme } from '@components/Provider/ThemeProvider';
 import { themeClasses } from '@constants/theme';
 import { PAGE_ACCENTS } from '@constants/colors';
 import { useUIStore } from '@lib/stores';
-import { useCurrentTime } from '@hooks/useCommon';
+import { useAtTop, useCurrentTime } from '@hooks/useCommon';
 import HeaderOccasion from '@components/Layout/HeaderOccasion';
+
+const HeaderCountdown = dynamic(() => import('./HeaderCountdown'));
 
 const mobileMenuVariants = {
   closed: {
@@ -76,6 +80,10 @@ const NavBar = () => {
 
   const { currentTime, mounted } = useCurrentTime();
   const pathname = usePathname();
+  const newYear = useNewYear();
+  const atTop = useAtTop();
+  const countdown = pathname === '/' ? newYear : null;
+  const countdownOpen = atTop && !isMobileMenuOpen;
   // Solid over the Contact painting, which would show through.
   const barClass =
     pathname === '/contact' ? themeClasses.navbarSolid : themeClasses.navbar;
@@ -90,7 +98,7 @@ const NavBar = () => {
       <nav className="fixed left-1/2 top-6 z-50 hidden -translate-x-1/2 transform md:block">
         <div
           data-nav-bar
-          className={`enter-down rounded-full border px-6 py-4 shadow-2xl backdrop-blur-xl transition-all duration-300 lg:px-8 ${barClass}`}
+          className={`enter-down relative border px-6 py-4 shadow-2xl backdrop-blur-xl transition-all duration-300 lg:px-8 ${countdown ? 'overflow-hidden rounded-[35px]' : 'rounded-full'} ${barClass}`}
         >
           <div className="flex items-center gap-5 lg:gap-8">
             <Brand />
@@ -130,13 +138,14 @@ const NavBar = () => {
               {isDarkMode ? <Sun size={20} /> : <Moon size={20} />}
             </m.button>
           </div>
+          {countdown && <HeaderCountdown {...countdown} open={countdownOpen} />}
         </div>
       </nav>
 
       <nav className="fixed left-4 right-4 top-4 z-50 md:hidden">
         <div
           data-nav-bar
-          className={`enter-down rounded-2xl border px-4 py-3 shadow-2xl backdrop-blur-xl transition-all duration-300 ${barClass}`}
+          className={`enter-down relative border px-4 py-3 shadow-2xl backdrop-blur-xl transition-all duration-300 ${countdown ? 'overflow-hidden' : ''} ${countdown && countdownOpen ? 'rounded-3xl' : 'rounded-2xl'} ${barClass}`}
         >
           <div className="flex items-center justify-between">
             <Brand />
@@ -165,6 +174,8 @@ const NavBar = () => {
               </m.button>
             </div>
           </div>
+
+          {countdown && <HeaderCountdown {...countdown} open={countdownOpen} />}
 
           <AnimatePresence initial={false}>
             {isMobileMenuOpen && (

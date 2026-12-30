@@ -5,6 +5,7 @@ import Image from 'next/image';
 import { m } from 'framer-motion';
 import { Terminal } from 'lucide-react';
 import { SiGithub, SiLinkedin, SiWhatsapp } from 'react-icons/si';
+import { useNewYear } from '@components/Provider/HeaderEffectProvider';
 import type { Profile } from '@lib/supabase';
 import { SHOW_DECORATIONS } from '@constants/theme';
 
@@ -88,6 +89,10 @@ const TypedRole = () => {
 
 const HeroSection = ({ profile }: HeroSectionProps) => {
   const whatsappUrl = profile?.whatsapp_url;
+  // The header is taller while it holds the countdown.
+  const topSpace = useNewYear()
+    ? 'pt-[188px] sm:pt-[204px] md:pt-[228px]'
+    : 'pt-20 sm:pt-24 md:pt-36';
   const codeSnippet = `const developer = {\n  name: '${
     profile?.display_name
   }',\n  location: '${
@@ -97,7 +102,7 @@ const HeroSection = ({ profile }: HeroSectionProps) => {
   return (
     <section
       id="home"
-      className={`relative flex min-h-screen items-center justify-center overflow-hidden px-6 pt-20 sm:pt-24 md:pt-36`}
+      className={`relative flex min-h-screen items-center justify-center overflow-hidden px-6 ${topSpace}`}
     >
       <div className="relative z-10 mx-auto max-w-4xl text-center">
         {SHOW_DECORATIONS && (

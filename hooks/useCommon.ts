@@ -40,6 +40,20 @@ export function useCurrentTime(updateInterval = 1000) {
   return { currentTime, mounted };
 }
 
+/** False once the page is scrolled down; the gap between the two stops it flickering. */
+export function useAtTop() {
+  const [atTop, setAtTop] = useState(true);
+
+  useEffect(() => {
+    const update = () => setAtTop((was) => window.scrollY < (was ? 60 : 20));
+    update();
+    window.addEventListener('scroll', update, { passive: true });
+    return () => window.removeEventListener('scroll', update);
+  }, []);
+
+  return atTop;
+}
+
 export function useKeyboardShortcuts() {
   const { toggleDarkMode } = useTheme();
 
